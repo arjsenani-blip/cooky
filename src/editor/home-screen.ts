@@ -72,10 +72,10 @@ export interface HomeScreenCallbacks {
    *  layout); omitted → no tile. Until 2026-09-21 the home screen
    *  reached Settings only through the command bar. */
   openSettings?: () => void;
-  /** Cooky launchpad: start a case or a block (new doc in that
+  /** Margin launchpad: start a case or a block (new doc in that
    *  cutting mode), cite from a link, or search evidence. Omitted → no
    *  launchpad row. */
-  startFlow?: (kind: 'case' | 'block' | 'cite' | 'evidence') => void;
+  startFlow?: (kind: 'cite' | 'evidence') => void;
   /** Wire the home screen's update button (same states and click
    *  action as the status-bar update chip, which home covers). Called
    *  once at mount with the hidden button; omitted → it stays hidden. */
@@ -478,15 +478,13 @@ class HomeScreen {
 
   // ---- Rendering ----------------------------------------------------
 
-  /** The launchpad: the four ways a debater starts work, as large tiles. */
+  /** The launchpad: the two Margin tools, as large tiles. */
   private launchpad(start: NonNullable<HomeScreenCallbacks['startFlow']>): HTMLElement {
     const grid = document.createElement('div');
     grid.className = 'lb-launchpad';
     const tiles: [Parameters<typeof start>[0], string, string, string][] = [
-      ['case', 'New case', 'Contentions with an argument map — every card outlined by its role.', '⌘⌥⇧M'],
-      ['block', 'New block', 'A clean page for blocks, frontlines and answers.', '⌘N'],
       ['cite', 'Cite from link', 'Paste an article link; get the full NSDA cite, signed.', '⌘⌥X'],
-      ['evidence', 'Find evidence', 'Search OpenCaselist in plain words; insert cards as cut.', '⌘⌥⇧E'],
+      ['evidence', 'Find evidence', 'Search Logos and OpenCaselist in plain words; insert cards as cut.', '⌘⌥⇧E'],
     ];
     for (const [kind, title, sub, keys] of tiles) {
       const btn = document.createElement('button');

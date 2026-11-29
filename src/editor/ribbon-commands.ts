@@ -4757,8 +4757,6 @@ export type RibbonCommandId =
   | 'aiCreateCite'
   | 'pfCreateCite'
   | 'openEvidenceSearch'
-  | 'toggleCaseMode'
-  | 'analyzeArguments'
   | 'reformatAllCites'
   | 'translate'
   | 'repairText'
@@ -4802,6 +4800,7 @@ export type RibbonCommandId =
   | 'save'
   | 'saveAs'
   | 'saveSendDoc'
+  | 'saveToGoogleDocs'
   | 'saveReadDoc'
   | 'saveMarkedCards'
   | 'toggleAutosave'
@@ -5030,8 +5029,6 @@ export const RIBBON_COMMAND_IDS: RibbonCommandId[] = [
   'aiCreateCite',
   'pfCreateCite',
   'openEvidenceSearch',
-  'toggleCaseMode',
-  'analyzeArguments',
   'reformatAllCites',
   'translate',
   'repairText',
@@ -5077,6 +5074,7 @@ export const RIBBON_COMMAND_IDS: RibbonCommandId[] = [
   'saveSendDoc',
   'saveReadDoc',
   'saveMarkedCards',
+  'saveToGoogleDocs',
   'toggleAutosave',
   'newSpeechDocument',
   'markActiveAsSpeech',
@@ -5248,8 +5246,6 @@ export const RIBBON_COMMAND_LABELS: Record<RibbonCommandId, string> = {
   aiCreateCite: 'Format Cite From Selection (AI)',
   pfCreateCite: 'Create PF Cite From Link',
   openEvidenceSearch: 'Evidence Search (OpenCaselist)',
-  toggleCaseMode: 'Switch Case / Block Mode',
-  analyzeArguments: 'Analyze Case Arguments',
   reformatAllCites: 'Reformat Every Cite in Document (AI)',
   translate: 'Translate Selection to Clipboard (AI)',
   repairText: 'Repair OCR/PDF Text (AI)',
@@ -5293,6 +5289,7 @@ export const RIBBON_COMMAND_LABELS: Record<RibbonCommandId, string> = {
   save: 'Save',
   saveAs: 'Save As…',
   saveSendDoc: 'Save Send Doc',
+  saveToGoogleDocs: 'Save to Google Docs',
   saveReadDoc: 'Save Read Doc',
   saveMarkedCards: 'Save Marked Cards',
   toggleAutosave: 'Toggle Autosave',
@@ -5556,10 +5553,9 @@ export const RIBBON_COMMAND_ALIASES: Partial<Record<RibbonCommandId, readonly st
   toggleSubRole: ['substructure', 'sub number', 'sub letter', 'numbering', 'sublist', 'letter'],
   toggleNumRestart: ['restart numbering', 'start over', 'renumber', 'continue numbering', 'number restart'],
   saveSendDoc: ['send doc', 'export send doc', 'send version'],
+  saveToGoogleDocs: ['google docs', 'google drive', 'gdocs', 'drive', 'upload'],
   pfCreateCite: ['pf cite','public forum cite','cite from link','cite from url','auto cite','nsda cite'],
   openEvidenceSearch: ['caselist','opencaselist','wiki','evidence','search evidence','find cards','research agent'],
-  toggleCaseMode: ['case mode','block mode','case cutting','argument map','cutting mode'],
-  analyzeArguments: ['argument map','analyze case','uniqueness','link','impact','missing evidence','case analysis'],
   saveReadDoc: ['read doc', 'export read doc', 'read version', 'save read'],
   saveMarkedCards: ['marked cards', 'extract marked cards', 'export marked cards', 'save marked'],
   startFlowHost: ['warm flow', 'prewarm flow', 'flow connection', 'connect to flow', 'speed up flow'],
@@ -5660,8 +5656,6 @@ export const DEFAULT_RIBBON_KEYS: Record<RibbonCommandId, string | string[]> = {
   aiCreateCite: 'Mod-Shift-x',
   pfCreateCite: 'Mod-Alt-x',
   openEvidenceSearch: 'Mod-Alt-Shift-e',
-  toggleCaseMode: 'Mod-Alt-Shift-m',
-  analyzeArguments: '',
   // Deliberately unbound: one model request per cite in the document is
   // far too expensive to sit behind a stray chord. Bind it in Settings →
   // Keyboard shortcuts if you want one.
@@ -5716,6 +5710,7 @@ export const DEFAULT_RIBBON_KEYS: Record<RibbonCommandId, string | string[]> = {
   save: 'Mod-s',
   saveAs: 'Mod-Shift-s',
   saveSendDoc: 'Mod-Alt-s',
+  saveToGoogleDocs: '',
   saveReadDoc: '',
   saveMarkedCards: 'Mod-Alt-m',
   toggleAutosave: '',
@@ -5945,10 +5940,6 @@ export interface RibbonContext {
   pfCreateCite: () => void;
   /** Open the OpenCaselist evidence search panel. */
   openEvidenceSearch: () => void;
-  /** Switch between case-cutting mode (with the argument map) and block-cutting mode. */
-  toggleCaseMode: () => void;
-  /** Re-run the argument analysis for the case-mode sidebar. */
-  analyzeArguments: () => void;
   /** Confirm, then run the cite creator over every cite paragraph in the
    *  document — one model request each. */
   reformatAllCites: () => void;
@@ -5995,6 +5986,7 @@ export interface RibbonContext {
   save: () => void;
   saveAs: () => void;
   saveSendDoc: () => void;
+  saveToGoogleDocs: () => void;
   saveReadDoc: () => void;
   saveMarkedCards: () => void;
   toggleAutosave: () => void;
@@ -6178,8 +6170,6 @@ const DEFAULT_RIBBON_CONTEXT: RibbonContext = {
   aiCreateCite: () => {},
   pfCreateCite: () => {},
   openEvidenceSearch: () => {},
-  toggleCaseMode: () => {},
-  analyzeArguments: () => {},
   reformatAllCites: () => {},
   translate: () => {},
   repairText: () => {},
@@ -6205,6 +6195,7 @@ const DEFAULT_RIBBON_CONTEXT: RibbonContext = {
   save: () => {},
   saveAs: () => {},
   saveSendDoc: () => {},
+  saveToGoogleDocs: () => {},
   saveReadDoc: () => {},
   saveMarkedCards: () => {},
   toggleAutosave: () => {},
@@ -6513,18 +6504,6 @@ function commandFor(id: RibbonCommandId, ctx: RibbonContext): Command {
         ctx.openEvidenceSearch();
         return true;
       };
-    case 'toggleCaseMode':
-      return (_state, dispatch) => {
-        if (!dispatch) return true;
-        ctx.toggleCaseMode();
-        return true;
-      };
-    case 'analyzeArguments':
-      return (_state, dispatch) => {
-        if (!dispatch) return true;
-        ctx.analyzeArguments();
-        return true;
-      };
     case 'aiCreateCite':
       return (state, dispatch) => {
         if (state.selection.empty) return false;
@@ -6743,6 +6722,12 @@ function commandFor(id: RibbonCommandId, ctx: RibbonContext): Command {
       return (_state, dispatch) => {
         if (!dispatch) return true;
         ctx.saveSendDoc();
+        return true;
+      };
+    case 'saveToGoogleDocs':
+      return (_state, dispatch) => {
+        if (!dispatch) return true;
+        ctx.saveToGoogleDocs();
         return true;
       };
     case 'saveReadDoc':

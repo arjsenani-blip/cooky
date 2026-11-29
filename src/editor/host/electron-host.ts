@@ -315,6 +315,7 @@ interface ElectronAPI {
     bytes: Uint8Array,
   ): Promise<{ name: string; handle: string } | 'collision' | null>;
   saveNewDoc?(filename: string, bytes: Uint8Array): Promise<{ name: string; handle: string }>;
+  saveToGoogleDrive?(filename: string, bytes: Uint8Array): Promise<{ name: string; handle: string } | null>;
   claimLaunchSplash?(): Promise<boolean>;
   researchFetchPage?(url: string): Promise<ResearchResult<{ url: string; html: string }>>;
   researchRenderPage?(
@@ -647,6 +648,10 @@ function api(): ElectronAPI {
   return x;
 }
 
+
+/** In-flight path registrations, so a save can wait for its baseline. */
+const pendingRegistrations = new Map<string, Promise<unknown>>();
+
 export class ElectronHost implements Host {
   readonly kind = 'electron' as const;
   readonly supportsInPlaceSave = true;
@@ -943,6 +948,10 @@ export class ElectronHost implements Host {
         'ElectronHost: saveExisting requires a string path handle.',
       );
     }
+    // A save racing the path's registration (⌘S or autosave right after
+    // a first save / open) would find no baseline in main and be refused
+    // as "changed on disk". Wait for the registration first.
+    await pendingRegistrations.get(handle)?.catch(() => undefined);
     await api().saveExisting(handle, bytes, opts);
   }
 
@@ -964,7 +973,7 @@ export class ElectronHost implements Host {
     return api().saveSendDoc(opts, bytes);
   }
 
-  /** First save of a new doc into ~/Documents/Cooky with a unique name.
+  /** First save of a new doc into ~/Documents/Margin with a unique name.
    *  `null` on an older preload without the handler (caller falls back
    *  to Save As). */
   async saveNewDoc(
@@ -972,6 +981,12 @@ export class ElectronHost implements Host {
     bytes: Uint8Array,
   ): Promise<{ name: string; handle: string } | null> {
     return (await api().saveNewDoc?.(filename, bytes)) ?? null;
+  }
+
+  /** Copy into Google Drive for desktop's My Drive/Margin; null when Drive
+   *  for desktop isn't installed (or on an older main). */
+  async saveToGoogleDrive(filename: string, bytes: Uint8Array): Promise<{ name: string; handle: string } | null> {
+    return (await api().saveToGoogleDrive?.(filename, bytes)) ?? null;
   }
 
   async listFilesRecursive(dir: string, ext: string): Promise<Array<{ path: string; relPath: string }>> {
@@ -1373,7 +1388,13 @@ export class ElectronHost implements Host {
     opts?: { journaledBase?: DiskBase | null },
   ): Promise<{ claim: ClaimResult; provider: CloudProvider | null } | null> {
     const fn = api().openPathRegister;
-    return (await fn(path, opts)) ?? null;
+    const p = fn(path, opts);
+    pendingRegistrations.set(path, p);
+    try {
+      return (await p) ?? null;
+    } finally {
+      if (pendingRegistrations.get(path) === p) pendingRegistrations.delete(path);
+    }
   }
 
   /** Cloud-sync provider for a path (null = local). Older mains without

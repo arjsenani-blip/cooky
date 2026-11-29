@@ -1,11 +1,8 @@
 /**
- * The right-hand dock: Argument Map (case mode) and Evidence Search.
- *
- * Argument Map lists each contention's cards colored by role — the same
- * colors as the glows around the cards — and the missing pieces, each
- * with a one-click evidence search. Evidence Search signs in to
- * OpenCaselist, runs the research agent, and inserts the chosen card
- * (formatting intact) into the document.
+ * The right-hand dock: Evidence Search. One box searches Logos (public,
+ * no sign-in) and, when signed in, OpenCaselist; results come back as one
+ * ranked list, and the chosen card is inserted (formatting intact) after
+ * the caret's block.
  */
 
 import { TextSelection } from 'prosemirror-state';
@@ -13,20 +10,13 @@ import type { EditorView } from 'prosemirror-view';
 import { settings } from './settings.js';
 import { greeting as homeGreeting } from './welcome.js';
 import { showToast } from './toast.js';
-import { aiConfigured } from './ai/llm.js';
 import { researchApi } from './host/electron-host.js';
-import { CaselistError, activeCaselist, insertableCard, signIn, signOut, signedIn } from './evidence/caselist.js';
-import { runEvidenceAgent, type AgentPick } from './evidence/agent.js';
-import { ROLE_LABEL, ROLE_NEED, type ArgGap, type ArgRole, type CaseAnalysis } from './case-mode/analyze.js';
-import { caseModeKey, onCaseAnalysis, refreshCaseAnalysis, setFindEvidenceHandler } from './case-mode/case-mode-plugin.js';
-
-type Tab = 'map' | 'evidence';
+import { CaselistError, activeCaselist, insertableCard, signIn, signOut, signedIn, type FoundCard } from './evidence/caselist.js';
+import { moreFromLogos, runEvidenceSearch, type EvidenceResult } from './evidence/agent.js';
 
 let getView: () => EditorView | null = () => null;
 let dock: HTMLElement | null = null;
-let activeTab: Tab = 'map';
-/** Where an inserted card goes when the search came from a gap box. */
-let insertAt: number | null = null;
+let pane: HTMLElement;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -41,57 +31,34 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 // ─── Shell ───────────────────────────────────────────────────────────
 
-const panes: Record<Tab, HTMLElement> = {} as Record<Tab, HTMLElement>;
-const tabButtons: Record<Tab, HTMLButtonElement> = {} as Record<Tab, HTMLButtonElement>;
-
 function ensureDock(): HTMLElement {
   if (dock) return dock;
   dock = el('aside', 'lb-dock');
   dock.id = 'lb-dock';
-  dock.setAttribute('aria-label', 'Cooky sidebar');
+  dock.setAttribute('aria-label', 'Evidence');
   dock.hidden = true;
 
   const head = el('div', 'lb-dock-head');
-  const tabs = el('div', 'lb-tabs');
-  tabs.setAttribute('role', 'tablist');
-  for (const [id, label] of [['map', 'Argument Map'], ['evidence', 'Evidence']] as [Tab, string][]) {
-    const b = el('button', 'lb-tab', label);
-    b.type = 'button';
-    b.setAttribute('role', 'tab');
-    b.addEventListener('click', () => showTab(id));
-    tabButtons[id] = b;
-    tabs.append(b);
-  }
+  const title = el('h2', 'lb-dock-title', 'Evidence');
   const close = el('button', 'lb-icon-btn', '×');
   close.type = 'button';
-  close.title = 'Close sidebar';
-  close.setAttribute('aria-label', 'Close sidebar');
+  close.title = 'Close';
+  close.setAttribute('aria-label', 'Close evidence search');
   close.addEventListener('click', closeDock);
-  head.append(tabs, close);
+  head.append(title, close);
 
-  panes.map = el('div', 'lb-pane');
-  panes.evidence = el('div', 'lb-pane');
-  dock.append(head, panes.map, panes.evidence);
+  pane = el('div', 'lb-pane');
+  dock.append(head, pane);
   document.body.append(dock);
   buildEvidencePane();
   return dock;
 }
 
-function showTab(tab: Tab): void {
-  activeTab = tab;
-  for (const t of ['map', 'evidence'] as Tab[]) {
-    panes[t].hidden = t !== tab;
-    tabButtons[t].setAttribute('aria-selected', String(t === tab));
-    tabButtons[t].classList.toggle('lb-tab-on', t === tab);
-  }
-  if (tab === 'map') renderMap();
-  else void refreshSignIn();
-}
-
-export function openDock(tab: Tab = activeTab): void {
+export function openDock(): void {
   ensureDock().hidden = false;
   document.body.classList.add('lb-dock-open');
-  showTab(tab);
+  void refreshSignIn();
+  queueMicrotask(() => queryInput.focus());
 }
 
 export function closeDock(): void {
@@ -103,266 +70,166 @@ export function dockOpen(): boolean {
   return !!dock && !dock.hidden;
 }
 
-// ─── Argument Map ────────────────────────────────────────────────────
-
-let lastAnalysis: CaseAnalysis | null = null;
-
-const ROLE_ORDER: ArgRole[] = ['uniqueness', 'link', 'internal-link', 'impact'];
-
-function renderMap(): void {
-  if (!dock) return;
-  const pane = panes.map;
-  pane.replaceChildren();
-
-  const mode = el('div', 'lb-segmented');
-  for (const [m, label] of [['case', 'Case'], ['block', 'Block']] as const) {
-    const b = el('button', 'lb-seg', label);
-    b.type = 'button';
-    b.classList.toggle('lb-seg-on', settings.get('cuttingMode') === m);
-    b.addEventListener('click', () => settings.set('cuttingMode', m));
-    mode.append(b);
-  }
-  pane.append(el('div', 'lb-label', 'Cutting mode'), mode);
-
-  if (settings.get('cuttingMode') !== 'case') {
-    pane.append(
-      el(
-        'p',
-        'lb-muted',
-        'Block mode keeps the page clean for cutting blocks and answers. Switch to Case to map your contentions: each card gets a glow by its role, and missing pieces show up as empty boxes where they belong.',
-      ),
-    );
-    return;
-  }
-
-  const legend = el('div', 'lb-legend');
-  for (const r of ROLE_ORDER) {
-    const chip = el('span', `lb-chip lb-chip-${r}`, ROLE_LABEL[r]);
-    legend.append(chip);
-  }
-  const missingChip = el('span', 'lb-chip lb-chip-missing', 'Missing');
-  legend.append(missingChip);
-  pane.append(legend);
-
-  const a = lastAnalysis;
-  if (!a || a.contentions.length === 0) {
-    pane.append(el('p', 'lb-muted', 'No cards yet. Tag your cards (F7) under contention headings and the map fills in as you cut.'));
-    return;
-  }
-
-  const status = el(
-    'div',
-    'lb-status',
-    a.refined ? 'Reviewed by Claude' : aiConfigured() ? 'Quick read — Claude is reviewing…' : 'Quick read from your tags',
-  );
-  const again = el('button', 'lb-link-btn', 'Re-analyze');
-  again.type = 'button';
-  again.addEventListener('click', () => {
-    const v = getView();
-    if (v) refreshCaseAnalysis(v);
-  });
-  status.append(again);
-  pane.append(status);
-
-  for (const c of a.contentions) {
-    const box = el('section', 'lb-contention');
-    box.append(el('h3', 'lb-contention-title', c.title));
-    const list = el('ol', 'lb-card-list');
-    for (const card of c.cards) {
-      const li = el('li', `lb-card-item lb-role-${card.role}`);
-      const dot = el('span', 'lb-dot');
-      const text = el('span', 'lb-card-tag', card.tag || '(empty tag)');
-      const role = el('span', 'lb-card-role', ROLE_LABEL[card.role]);
-      li.append(dot, text, role);
-      li.tabIndex = 0;
-      li.title = 'Jump to this card';
-      const jump = () => jumpTo(card.pos + 2);
-      li.addEventListener('click', jump);
-      li.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') jump();
-      });
-      list.append(li);
-    }
-    box.append(list);
-    for (const gap of c.gaps) {
-      const g = el('div', 'lb-gap-item');
-      g.append(el('div', 'lb-gap-item-head', `Missing ${ROLE_LABEL[gap.role].toLowerCase()}`));
-      g.append(el('div', 'lb-gap-item-need', gap.suggestion || ROLE_NEED[gap.role]));
-      const find = el('button', 'lb-btn lb-btn-small', 'Find evidence');
-      find.type = 'button';
-      find.addEventListener('click', () => searchForGap(gap, c.title));
-      const show = el('button', 'lb-link-btn', 'Show spot');
-      show.type = 'button';
-      show.addEventListener('click', () => jumpTo(gap.at));
-      g.append(find, show);
-      box.append(g);
-    }
-    if (c.gaps.length === 0) box.append(el('div', 'lb-complete', 'Chain complete'));
-    pane.append(box);
-  }
-}
-
-function jumpTo(pos: number): void {
-  const view = getView();
-  if (!view) return;
-  const at = Math.max(0, Math.min(pos, view.state.doc.content.size));
-  try {
-    view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at))).scrollIntoView());
-    view.focus();
-  } catch {
-    /* position no longer valid */
-  }
-}
-
-function searchForGap(gap: ArgGap, contention: string): void {
-  insertAt = gap.at;
-  openDock('evidence');
-  const view = getView();
-  const a = view ? caseModeKey.getState(view.state)?.analysis : null;
-  const c = a?.contentions.find((x) => x.title === contention);
-  const context = c ? c.cards.map((k) => `- [${ROLE_LABEL[k.role]}] ${k.tag}`).join('\n') : '';
-  setQuery(gap.suggestion || ROLE_NEED[gap.role]);
-  void runSearch({ ask: gap.suggestion || ROLE_NEED[gap.role], role: `${ROLE_LABEL[gap.role]} card`, context: `Contention: ${contention}\n${context}` });
-}
-
 // ─── Evidence Search ─────────────────────────────────────────────────
 
-let signInBox: HTMLElement;
-let searchBox: HTMLElement;
 let queryInput: HTMLTextAreaElement;
 let progressLine: HTMLElement;
 let results: HTMLElement;
-let caselistChip: HTMLInputElement;
+let moreBtn: HTMLButtonElement;
+let sourceBox: HTMLElement;
 let busy = false;
+let lastQuery = '';
+let logosCursor = 0;
+let shownKeys = new Set<string>();
 
 function setQuery(q: string): void {
   if (queryInput) queryInput.value = q;
 }
 
 function buildEvidencePane(): void {
-  const pane = panes.evidence;
+  const form = el('form', 'lb-search');
+  queryInput = el('textarea', 'lb-input lb-query');
+  queryInput.rows = 2;
+  queryInput.placeholder = 'What should the card say? “tariffs raise consumer prices”';
+  queryInput.setAttribute('aria-label', 'What the card should say');
+  queryInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  const find = el('button', 'lb-btn', 'Search');
+  find.type = 'submit';
+  form.append(queryInput, find);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void runSearch(queryInput.value.trim());
+  });
 
-  signInBox = el('form', 'lb-signin');
-  signInBox.append(
-    el('h3', 'lb-h', 'Sign in to OpenCaselist'),
-    el('p', 'lb-muted', 'Use your Tabroom email and password. They go straight to OpenCaselist — Cooky keeps only the session, encrypted on this computer.'),
-  );
+  progressLine = el('div', 'lb-progress');
+  progressLine.setAttribute('role', 'status');
+  progressLine.setAttribute('aria-live', 'polite');
+  results = el('div', 'lb-results');
+  moreBtn = el('button', 'lb-btn-small lb-more', 'More results');
+  moreBtn.type = 'button';
+  moreBtn.hidden = true;
+  moreBtn.addEventListener('click', () => void loadMore());
+  sourceBox = el('div', 'lb-sources');
+
+  pane.append(form, progressLine, results, moreBtn, sourceBox);
+}
+
+/** The sources footer: Logos is always on; OpenCaselist is added by
+ *  signing in (desktop app only). */
+async function refreshSignIn(): Promise<void> {
+  if (!dock) return;
+  sourceBox.replaceChildren(el('div', 'lb-sources-label', 'Sources'));
+  const logos = el('div', 'lb-source');
+  logos.append(el('span', 'lb-source-dot lb-on'), el('span', 'lb-source-name', 'Logos'), el('span', 'lb-source-note', 'Public card index'));
+  sourceBox.append(logos);
+
+  const cl = el('div', 'lb-source');
+  const dot = el('span', 'lb-source-dot');
+  cl.append(dot, el('span', 'lb-source-name', 'OpenCaselist'));
+  sourceBox.append(cl);
+  if (!researchApi()) {
+    cl.append(el('span', 'lb-source-note', 'In the desktop app'));
+    return;
+  }
+  if (await signedIn()) {
+    dot.classList.add('lb-on');
+    const chip = el('input', 'lb-caselist-chip');
+    chip.type = 'text';
+    chip.spellcheck = false;
+    chip.placeholder = 'caselist';
+    chip.setAttribute('aria-label', 'Caselist to search');
+    chip.title = 'Caselist to search (for example hspf26). Clear it to use the newest Public Forum caselist.';
+    chip.value = settings.get('caselistSlug');
+    activeCaselist()
+      .then((slug) => {
+        chip.value = slug;
+      })
+      .catch(() => {});
+    chip.addEventListener('change', () => {
+      const v = chip.value.trim().toLowerCase();
+      if (/^[\w-]{0,40}$/.test(v)) settings.set('caselistSlug', v);
+    });
+    const out = el('button', 'lb-link-btn', 'Sign out');
+    out.type = 'button';
+    out.addEventListener('click', () => void signOut().then(refreshSignIn));
+    cl.append(chip, out);
+    return;
+  }
+  const add = el('button', 'lb-link-btn', 'Sign in');
+  add.type = 'button';
+  cl.append(el('span', 'lb-source-note', 'Off'), add);
+  add.addEventListener('click', () => {
+    add.remove();
+    sourceBox.append(signInForm());
+  });
+}
+
+function signInForm(): HTMLElement {
+  const form = el('form', 'lb-signin');
+  form.append(el('p', 'lb-muted', 'Your Tabroom email and password go straight to OpenCaselist. Margin keeps only the session, encrypted on this computer.'));
   const email = el('input', 'lb-input');
   email.type = 'email';
   email.placeholder = 'Tabroom email';
   email.autocomplete = 'username';
+  email.setAttribute('aria-label', 'Tabroom email');
   const pass = el('input', 'lb-input');
   pass.type = 'password';
   pass.placeholder = 'Password';
   pass.autocomplete = 'current-password';
-  const go = el('button', 'lb-btn', 'Sign in');
+  pass.setAttribute('aria-label', 'Tabroom password');
+  const go = el('button', 'lb-btn-small', 'Sign in');
   go.type = 'submit';
   const err = el('p', 'lb-error');
-  signInBox.append(email, pass, go, err);
-  signInBox.addEventListener('submit', (e) => {
+  err.setAttribute('role', 'alert');
+  form.append(email, pass, go, err);
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     err.textContent = '';
     go.disabled = true;
     go.textContent = 'Signing in…';
     signIn(email.value.trim(), pass.value)
-      .then(() => {
-        pass.value = '';
-        return refreshSignIn();
-      })
+      .then(() => refreshSignIn())
       .catch((x: unknown) => {
         err.textContent = x instanceof Error ? x.message : String(x);
-      })
-      .finally(() => {
         go.disabled = false;
         go.textContent = 'Sign in';
       });
   });
-
-  searchBox = el('div', 'lb-search');
-  const top = el('div', 'lb-search-top');
-  // Editable: the caselist being searched. Empty → the newest PF caselist.
-  caselistChip = el('input', 'lb-caselist-chip');
-  caselistChip.type = 'text';
-  caselistChip.spellcheck = false;
-  caselistChip.placeholder = 'caselist';
-  caselistChip.title = 'Caselist to search (for example hspf26). Clear it to use the newest Public Forum caselist.';
-  caselistChip.addEventListener('change', () => {
-    const v = caselistChip.value.trim().toLowerCase();
-    if (/^[\w-]{0,40}$/.test(v)) settings.set('caselistSlug', v);
-    void refreshSignIn();
-  });
-  const out = el('button', 'lb-link-btn', 'Sign out');
-  out.type = 'button';
-  out.addEventListener('click', () => {
-    void signOut().then(refreshSignIn);
-  });
-  top.append(caselistChip, out);
-  queryInput = el('textarea', 'lb-input lb-query');
-  queryInput.rows = 2;
-  queryInput.placeholder = 'What should the card say? e.g. “tariffs raise consumer prices”';
-  queryInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void runSearch({ ask: queryInput.value.trim() });
-    }
-  });
-  const find = el('button', 'lb-btn', 'Search');
-  find.type = 'button';
-  find.addEventListener('click', () => {
-    insertAt = null;
-    void runSearch({ ask: queryInput.value.trim() });
-  });
-  progressLine = el('div', 'lb-progress');
-  results = el('div', 'lb-results');
-  searchBox.append(top, queryInput, find, progressLine, results);
-
-  pane.append(signInBox, searchBox);
+  queueMicrotask(() => email.focus());
+  return form;
 }
 
-async function refreshSignIn(): Promise<void> {
-  if (!dock) return;
-  if (!researchApi()) {
-    signInBox.hidden = true;
-    searchBox.hidden = true;
-    if (!panes.evidence.querySelector('.lb-desktop-only')) {
-      panes.evidence.append(el('p', 'lb-muted lb-desktop-only', 'Evidence Search runs in the desktop app.'));
-    }
-    return;
-  }
-  const ok = await signedIn();
-  signInBox.hidden = ok;
-  searchBox.hidden = !ok;
-  if (ok) {
-    activeCaselist()
-      .then((slug) => {
-        caselistChip.value = slug;
-      })
-      .catch((e: unknown) => {
-        caselistChip.value = settings.get('caselistSlug');
-        progressLine.textContent = e instanceof Error ? e.message : String(e);
-      });
-    queryInput.focus();
-  }
+function showResults(list: EvidenceResult[]): void {
+  results.replaceChildren(...list.map(resultCard));
+  shownKeys = new Set(list.map((r) => r.key));
 }
 
-async function runSearch(req: { ask: string; role?: string; context?: string }): Promise<void> {
-  if (busy || !req.ask) return;
-  if (!(await signedIn())) {
-    await refreshSignIn();
-    return;
-  }
+async function runSearch(q: string): Promise<void> {
+  if (busy || !q) return;
   busy = true;
+  lastQuery = q;
+  logosCursor = 0;
+  moreBtn.hidden = true;
   results.replaceChildren();
   progressLine.textContent = 'Starting…';
   progressLine.classList.add('lb-working');
+  const notes: string[] = [];
   try {
-    const picks = await runEvidenceAgent(req, (step) => {
+    const list = await runEvidenceSearch({ ask: q }, (step) => {
       progressLine.textContent = step;
-    });
-    progressLine.textContent = picks.length
-      ? `${picks.length} card${picks.length === 1 ? '' : 's'} found`
-      : 'No matching cards — try different words.';
-    for (const p of picks) results.append(resultCard(p));
+    }, showResults, notes);
+    showResults(list);
+    progressLine.textContent = list.length
+      ? `${list.length} card${list.length === 1 ? '' : 's'}${notes.length ? ` · ${notes.join(' ')}` : ''}`
+      : 'No matching cards. Try other words.';
+    // shortcut: assumes Logos pages by 100 (it does today); read its cursor if that changes.
+    logosCursor = 100;
+    moreBtn.hidden = list.length === 0;
   } catch (e) {
     progressLine.textContent = e instanceof Error ? e.message : String(e);
     if (e instanceof CaselistError && e.needsSignIn) await refreshSignIn();
@@ -372,49 +239,90 @@ async function runSearch(req: { ask: string; role?: string; context?: string }):
   }
 }
 
-function resultCard(p: AgentPick): HTMLElement {
+async function loadMore(): Promise<void> {
+  if (busy || !lastQuery) return;
+  busy = true;
+  moreBtn.textContent = 'Loading…';
+  try {
+    const { list, cursor } = await moreFromLogos(lastQuery, logosCursor);
+    logosCursor = cursor;
+    const fresh = list.filter((r) => !shownKeys.has(r.key));
+    for (const r of fresh) {
+      shownKeys.add(r.key);
+      results.append(resultCard(r));
+    }
+    moreBtn.hidden = list.length === 0;
+  } catch (e) {
+    progressLine.textContent = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy = false;
+    moreBtn.textContent = 'More results';
+  }
+}
+
+function clip(s: string, n: number): string {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n)}…` : t;
+}
+
+function resultCard(r: EvidenceResult): HTMLElement {
   const box = el('article', 'lb-result');
-  box.append(el('div', 'lb-result-tag', p.card.tag || '(untagged)'));
-  if (p.card.cite) box.append(el('div', 'lb-result-cite', p.card.cite));
-  if (p.why) box.append(el('div', 'lb-result-why', p.why));
-  const body = el('div', 'lb-result-body', p.card.body.replace(/\s+/g, ' ').slice(0, 320) + (p.card.body.length > 320 ? '…' : ''));
+  box.append(el('div', 'lb-result-tag', r.tag || '(untagged)'));
+  if (r.cite) box.append(el('div', 'lb-result-cite', clip(r.cite, 160)));
+  if (r.why) box.append(el('div', 'lb-result-why', r.why));
+  const body = el('div', 'lb-result-body', clip(r.text, 280));
   box.append(body);
-  const src = el('div', 'lb-result-src', p.card.source.split('/').slice(-2).join(' · '));
-  box.append(src);
-  const actions = el('div', 'lb-result-actions');
-  const insert = el('button', 'lb-btn lb-btn-small', insertAt !== null ? 'Insert in gap' : 'Insert');
+  const foot = el('div', 'lb-result-actions');
+  const insert = el('button', 'lb-btn lb-btn-small', 'Insert');
   insert.type = 'button';
-  insert.addEventListener('click', () => insertCard(p));
-  const more = el('button', 'lb-link-btn', 'Show full text');
+  insert.addEventListener('click', () => {
+    insert.disabled = true;
+    r.load()
+      .then(insertCard)
+      .catch((e: unknown) => showToast(e instanceof Error ? e.message : 'Couldn’t load that card.'))
+      .finally(() => {
+        insert.disabled = false;
+      });
+  });
+  const more = el('button', 'lb-link-btn', 'Full text');
   more.type = 'button';
   more.addEventListener('click', () => {
-    const full = body.classList.toggle('lb-full');
-    body.textContent = full ? p.card.body : p.card.body.replace(/\s+/g, ' ').slice(0, 320) + '…';
-    more.textContent = full ? 'Show less' : 'Show full text';
+    if (body.classList.contains('lb-full')) {
+      body.classList.remove('lb-full');
+      body.textContent = clip(r.text, 280);
+      more.textContent = 'Full text';
+      return;
+    }
+    more.textContent = 'Loading…';
+    r.load()
+      .then((c) => {
+        body.classList.add('lb-full');
+        body.textContent = c.body;
+        more.textContent = 'Less';
+      })
+      .catch(() => {
+        more.textContent = 'Full text';
+      });
   });
-  actions.append(insert, more);
-  box.append(actions);
+  const meta = el('span', 'lb-result-src', r.meta);
+  meta.title = r.meta;
+  foot.append(insert, more, meta, el('span', `lb-source-badge lb-src-${r.source === 'Logos' ? 'logos' : 'caselist'}`, r.source));
+  box.append(foot);
   return box;
 }
 
-function insertCard(p: AgentPick): void {
+function insertCard(card: FoundCard): void {
   const view = getView();
   if (!view) return;
   const { state } = view;
-  const node = insertableCard(p.card);
-  let at: number;
-  if (insertAt !== null && insertAt <= state.doc.content.size) {
-    at = insertAt;
-  } else {
-    // After the top-level block holding the caret.
-    const $from = state.selection.$from;
-    at = $from.depth >= 1 ? $from.after(1) : state.doc.content.size;
-  }
+  const node = insertableCard(card);
+  // After the top-level block holding the caret.
+  const $from = state.selection.$from;
+  const at = $from.depth >= 1 ? $from.after(1) : state.doc.content.size;
   try {
     const tr = state.tr.insert(at, node);
     tr.setSelection(TextSelection.near(tr.doc.resolve(at + 2)));
     view.dispatch(tr.scrollIntoView());
-    insertAt = null;
     showToast('Card inserted');
     view.focus();
   } catch {
@@ -431,13 +339,6 @@ export function setupDock(viewGetter: () => EditorView | null): void {
     // Home greets by name ("Good evening, Arjun").
     const homeTitle = document.querySelector('.pmd-home-title');
     if (homeTitle) homeTitle.textContent = homeGreeting();
-    const caseOn = settings.get('cuttingMode') === 'case';
-    document.body.classList.toggle('lb-case-mode', caseOn);
-    const modeBtn = document.getElementById('lb-mode-btn');
-    if (modeBtn) {
-      modeBtn.textContent = caseOn ? 'Case mode' : 'Block mode';
-      modeBtn.setAttribute('aria-pressed', String(caseOn));
-    }
   };
   syncBody();
   settings.subscribe(syncBody);
@@ -455,42 +356,16 @@ export function setupDock(viewGetter: () => EditorView | null): void {
   });
   new MutationObserver(syncThemeBtn).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   syncThemeBtn();
-  setFindEvidenceHandler((gap, title) => searchForGap(gap, title));
-  onCaseAnalysis((a, from) => {
-    // Several panes may be open; the map follows the focused one.
-    const active = getView();
-    if (active && from !== active) return;
-    lastAnalysis = a;
-    if (dockOpen() && activeTab === 'map') renderMap();
-  });
-  settings.subscribe(() => {
-    if (dockOpen() && activeTab === 'map') renderMap();
-  });
 }
 
 /** The commands. */
-export function toggleCaseMode(): void {
-  const next = settings.get('cuttingMode') === 'case' ? 'block' : 'case';
-  settings.set('cuttingMode', next);
-  if (next === 'case') openDock('map');
-  showToast(next === 'case' ? 'Case mode — argument map on' : 'Block mode');
-}
-
 export function openEvidenceSearch(): void {
-  if (dockOpen() && activeTab === 'evidence') {
+  if (dockOpen()) {
     closeDock();
     return;
   }
-  insertAt = null;
   const view = getView();
   const sel = view?.state.selection;
   if (view && sel && !sel.empty) setQuery(view.state.doc.textBetween(sel.from, sel.to, ' ').slice(0, 300));
-  openDock('evidence');
-}
-
-export function analyzeArguments(): void {
-  const view = getView();
-  if (settings.get('cuttingMode') !== 'case') settings.set('cuttingMode', 'case');
-  openDock('map');
-  if (view) refreshCaseAnalysis(view);
+  openDock();
 }

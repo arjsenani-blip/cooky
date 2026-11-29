@@ -126,10 +126,11 @@ export async function listCaselists(): Promise<CaselistInfo[]> {
 }
 
 /** Season years to try when the caselist list can't be read: the
- *  current season (it rolls over in August) and the one before. */
-function seasonSuffixes(now: Date = new Date()): string[] {
+ *  current season and the one before. Caselists are named by the year
+ *  the season starts (2026-27 is hspf26), rolling over in August. */
+export function seasonSuffixes(now: Date = new Date()): string[] {
   const y = now.getFullYear() % 100;
-  const season = now.getMonth() >= 7 ? y + 1 : y;
+  const season = now.getMonth() >= 7 ? y : y - 1;
   return [season, season - 1].map((n) => String(n).padStart(2, '0'));
 }
 
@@ -149,7 +150,9 @@ export async function activeCaselist(): Promise<string> {
   for (const yy of seasonSuffixes()) {
     const shard = `hspf${yy}`;
     try {
-      await getJson('/search', { q: 'evidence', shard });
+      // A shard that doesn't exist can answer with an empty list.
+      const hits = await getJson('/search', { q: 'evidence', shard });
+      if (!Array.isArray(hits) || hits.length === 0) continue;
       probedShard = shard;
       return shard;
     } catch (e) {
@@ -253,7 +256,7 @@ export function terms(q: string): string[] {
 }
 
 /** Keyword relevance: tag hits weigh most, then cite, then body. */
-export function scoreCard(card: FoundCard, words: readonly string[]): number {
+export function scoreCard(card: Pick<FoundCard, 'tag' | 'cite' | 'body'>, words: readonly string[]): number {
   if (words.length === 0) return 0;
   const tag = card.tag.toLowerCase();
   const cite = card.cite.toLowerCase();

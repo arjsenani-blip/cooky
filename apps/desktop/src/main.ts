@@ -28,6 +28,7 @@ import {
   ipcMain,
   screen,
   shell,
+  systemPreferences,
   utilityProcess,
   session,
   nativeImage,
@@ -39,7 +40,7 @@ import { registerVoiceIpc } from './voice/ipc';
 import { registerFlowIpc } from './flow-bridge.js';
 import { isReaderWindow, registerWebResearchIpc } from './web-research.js';
 
-/** Every window except Cooky's background article readers (web-research.ts),
+/** Every window except Margin's background article readers (web-research.ts),
  *  which are short-lived, have no editor, and must never take part in
  *  window lists, broadcasts or the quit flow. */
 function editorWindows(): BrowserWindow[] {
@@ -170,8 +171,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // pull the dump from there manually and attach it to a bug report.
 // No telemetry, no remote endpoint, no third-party SDK.
 crashReporter.start({
-  productName: 'Cooky',
-  companyName: 'Cooky',
+  productName: 'Margin',
+  companyName: 'Margin',
   submitURL: '',
   uploadToServer: false,
 });
@@ -192,15 +193,18 @@ crashReporter.start({
 // local pref read here; the toggle prompts a restart since Chromium reads switches
 // at startup). Fail-safe: any read failure leaves the switch ON (tree disabled).
 // MUST run before `app.whenReady()`.
-// Cooky was first built as "Lucas Brain": carry that install's settings,
-// journals and sessions over the first time Cooky starts, so the rename
-// loses nothing. One-shot: skipped once Cooky has its own folder.
+// Margin was called Cooky, Cleavo and Lucas Brain before: carry the newest
+// earlier install's settings, journals and sessions over the first time
+// Margin starts, so the rename loses nothing. One-shot: skipped once Margin
+// has its own folder.
 try {
   const ours = app.getPath('userData');
-  const legacy = path.join(app.getPath('appData'), 'Lucas Brain');
-  if (!existsSync(ours) && existsSync(legacy)) cpSync(legacy, ours, { recursive: true });
+  const legacy = ['Cooky', 'Cleavo', 'Lucas Brain']
+    .map((name) => path.join(app.getPath('appData'), name))
+    .find((dir) => existsSync(dir));
+  if (!existsSync(ours) && legacy) cpSync(legacy, ours, { recursive: true });
 } catch (err) {
-  console.warn('Settings carry-over from Lucas Brain failed:', err);
+  console.warn('Settings carry-over from the earlier app name failed:', err);
 }
 
 let rendererAccessibilityEnabled = false;
@@ -455,7 +459,7 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
     // degradation from there.
     minWidth: 0,
     minHeight: 0,
-    title: 'Cooky',
+    title: 'Margin',
     // Stay hidden until the first frame is painted, so the window never
     // flashes blank or shows the app before the startup intro. The
     // background matches the intro's backdrop for the frame it takes.
@@ -529,9 +533,9 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
     recentReloads.push(now);
     if (recentReloads.length > 3) {
       dialog.showErrorBox(
-        'Cooky kept crashing',
+        'Margin kept crashing',
         'The editor window crashed several times in a row. Your unsaved work is preserved ' +
-          'in the recovery journal — please quit and reopen Cooky.',
+          'in the recovery journal — please quit and reopen Margin.',
       );
       return;
     }
@@ -651,6 +655,11 @@ function bytesToBuffer(bytes: unknown): Buffer {
  *  its arm-then-paste flow because navigator.clipboard.readText
  *  needs a per-press permission grant under Chromium's web policy. */
 ipcMain.handle('host:clipboard-read-text', () => clipboard.readText());
+// macOS sends F1–F12 as brightness/volume keys unless "Use F1, F2, etc.
+// keys as standard function keys" is on; the dock shows fn hints then.
+ipcMain.handle('host:fkeys-are-media', () =>
+  process.platform === 'darwin' && !systemPreferences.getUserDefault('com.apple.keyboard.fnState', 'boolean'),
+);
 /** Editor context-menu Paste: both flavors in one read so the
  *  renderer can prefer rich html and fall back to plain text
  *  without a second IPC round trip racing the clipboard. */
@@ -703,7 +712,7 @@ ipcMain.handle('host:toggle-devtools', (event) => {
  *  In dev (non-packaged) the menu shows a friendly note instead
  *  of running; the renderer path returns `'dev'` so the UI can
  *  do the same. */
-/** Cooky is a personal build of CardMirror: its updates would come
+/** Margin is a personal build of CardMirror: its updates would come
  *  from CardMirror's own releases and replace it, so updating is off. */
 const UPDATES_DISABLED = true;
 
@@ -1578,14 +1587,12 @@ ipcMain.handle(
   },
 );
 
-/** First save of a new doc: write it into ~/Documents/Cooky (not
+/** First save of a new doc: write it into ~/Documents/Margin (not
  *  Downloads — a Downloads organizer moves files out from under their
  *  recents path), never overwriting — a taken name gets " (2)", … */
-ipcMain.handle('host:save-new-doc', async (_event, filename: unknown, bytes: unknown) => {
-  if (typeof filename !== 'string' || filename.length === 0) {
-    throw new Error('host:save-new-doc: filename must be a non-empty string.');
-  }
-  const dir = path.join(app.getPath('documents'), 'Cooky');
+/** Write into `dir` under `filename`, never overwriting: a taken name
+ *  gets " (2)", " (3)", … */
+async function writeUnique(dir: string, filename: string, bytes: unknown): Promise<{ name: string; handle: string }> {
   const safe = path.basename(filename).replace(/[\\/:*?"<>|]/g, '-');
   const ext = path.extname(safe);
   const stem = safe.slice(0, safe.length - ext.length) || 'Untitled';
@@ -1600,7 +1607,45 @@ ipcMain.handle('host:save-new-doc', async (_event, filename: unknown, bytes: unk
       if (!(err instanceof DocExistsError)) throw err;
     }
   }
-  throw new Error('Documents/Cooky already has 999 copies of this file name.');
+  throw new Error(`${dir} already has 999 copies of this file name.`);
+}
+
+ipcMain.handle('host:save-new-doc', async (_event, filename: unknown, bytes: unknown) => {
+  if (typeof filename !== 'string' || filename.length === 0) {
+    throw new Error('host:save-new-doc: filename must be a non-empty string.');
+  }
+  return writeUnique(path.join(app.getPath('documents'), 'Margin'), filename, bytes);
+});
+
+/** The "My Drive" folder of Google Drive for desktop, if installed. */
+async function googleMyDrive(): Promise<string | null> {
+  const home = os.homedir();
+  const candidates: string[] = [];
+  if (process.platform === 'darwin') {
+    const cs = path.join(home, 'Library', 'CloudStorage');
+    const mounts = await fs.readdir(cs).catch(() => [] as string[]);
+    for (const m of mounts) if (m.toLowerCase().startsWith('googledrive')) candidates.push(path.join(cs, m, 'My Drive'));
+  }
+  if (process.platform === 'win32') {
+    for (const l of 'GHIJKLMNOPQRSTUVWXYZDEF') candidates.push(`${l}:\\My Drive`);
+  }
+  candidates.push(path.join(home, 'Google Drive', 'My Drive'), path.join(home, 'Google Drive'));
+  for (const c of candidates) {
+    if (await fs.stat(c).then((st) => st.isDirectory(), () => false)) return c;
+  }
+  return null;
+}
+
+/** Save to Google Docs: a copy into My Drive/Margin when Drive for
+ *  desktop is installed (Drive syncs it and opens it in Docs). Null when
+ *  it isn't, so the renderer can fall back to a manual upload. */
+ipcMain.handle('host:save-to-google-drive', async (_event, filename: unknown, bytes: unknown) => {
+  if (typeof filename !== 'string' || filename.length === 0) {
+    throw new Error('host:save-to-google-drive: filename must be a non-empty string.');
+  }
+  const drive = await googleMyDrive();
+  if (!drive) return null;
+  return writeUnique(path.join(drive, 'Margin'), filename, bytes);
 });
 
 ipcMain.handle(
@@ -3320,8 +3365,8 @@ function runUpdateCheck(opts: UpdateCheckOpts): void {
       void dialog.showMessageBox(win, {
         type: 'info',
         title: 'Updates',
-        message: 'Cooky updates are installed by rebuilding it.',
-        detail: `Cooky ${app.getVersion()} — built on CardMirror. Copyright (c) 2026 Anthony Trufanov. PolyForm Noncommercial License 1.0.0.`,
+        message: 'Margin updates are installed by rebuilding it.',
+        detail: `Margin ${app.getVersion()} — built on CardMirror. Copyright (c) 2026 Anthony Trufanov. PolyForm Noncommercial License 1.0.0.`,
       });
     }
     return;
@@ -3536,7 +3581,7 @@ function openTimerWindow(popoutOpts?: TimerPopoutOpts): void {
     skipTaskbar: true,
     alwaysOnTop: true,
     show: false,
-    title: 'Timer — Cooky',
+    title: 'Timer — Margin',
     webPreferences: {
       // Minimal dedicated preload: exposes ONLY a resize call (see
       // timer-popout-preload.ts). Everything else the pop-out does

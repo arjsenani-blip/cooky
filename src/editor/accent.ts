@@ -7,24 +7,24 @@
  */
 
 import { settings } from './settings.js';
-import { setupAmbientDrift } from './ambient-drift.js';
 
-export const DEFAULT_ACCENT = '#22d3ee';
+export const DEFAULT_ACCENT = '#2383e2';
 
 /** Quick picks for the welcome card and Settings. */
 export const ACCENT_PRESETS: readonly { name: string; hex: string }[] = [
-  { name: 'Cyan', hex: '#22d3ee' },
-  { name: 'Blue', hex: '#3b82f6' },
-  { name: 'Violet', hex: '#8b5cf6' },
-  { name: 'Pink', hex: '#ec4899' },
-  { name: 'Red', hex: '#ef4444' },
-  { name: 'Orange', hex: '#f97316' },
-  { name: 'Gold', hex: '#eab308' },
-  { name: 'Green', hex: '#22c55e' },
+  { name: 'Blue', hex: '#2383e2' },
+  { name: 'Gray', hex: '#787774' },
+  { name: 'Brown', hex: '#9f6b53' },
+  { name: 'Orange', hex: '#d9730d' },
+  { name: 'Yellow', hex: '#cb912f' },
+  { name: 'Green', hex: '#448361' },
+  { name: 'Purple', hex: '#9065b0' },
+  { name: 'Pink', hex: '#c14c8a' },
+  { name: 'Red', hex: '#d44c47' },
 ];
 
-const LIGHT_CARD = '#fbfdfe';
-const DARK_CARD = '#141820';
+const LIGHT_CARD = '#ffffff';
+const DARK_CARD = '#191919';
 
 type RGB = [number, number, number];
 
@@ -104,14 +104,6 @@ export function applyAccent(input: string = settings.get('accentColor')): void {
 /** Keep the theme in step with the setting. */
 export function setupAccent(): void {
   applyAccent();
-  // The window frame's drifting color + grain layer (lucas-theme.css).
-  if (!document.querySelector('.lb-ambient')) {
-    const ambient = document.createElement('div');
-    ambient.className = 'lb-ambient';
-    ambient.setAttribute('aria-hidden', 'true');
-    document.body.prepend(ambient);
-  }
-  setupAmbientDrift();
   let last = settings.get('accentColor');
   settings.subscribe((v) => {
     if (v.accentColor !== last) {

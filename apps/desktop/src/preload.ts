@@ -329,12 +329,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** True only for the first window of this launch (startup splash). */
   claimLaunchSplash: () => ipcRenderer.invoke('host:claim-launch-splash') as Promise<boolean>,
 
-  /** First save of a new doc into ~/Documents/Cooky (never overwrites). */
+  /** First save of a new doc into ~/Documents/Margin (never overwrites). */
   saveNewDoc: (filename: string, bytes: Uint8Array) =>
     ipcRenderer.invoke('host:save-new-doc', filename, bytes) as Promise<{
       name: string;
       handle: string;
     }>,
+
+  /** True on a Mac whose F-keys act as media keys (fn needed for F4…F12). */
+  fKeysAreMedia: () => ipcRenderer.invoke('host:fkeys-are-media') as Promise<boolean>,
+
+  /** Copy into Google Drive for desktop's My Drive/Margin; null without Drive. */
+  saveToGoogleDrive: (filename: string, bytes: Uint8Array) =>
+    ipcRenderer.invoke('host:save-to-google-drive', filename, bytes) as Promise<{
+      name: string;
+      handle: string;
+    } | null>,
 
   /** Bulk-convert helpers: recursively list files of an extension
    *  under a directory, and write bytes to an arbitrary path. */

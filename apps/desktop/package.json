@@ -1,7 +1,7 @@
 {
   "name": "@cardmirror/desktop",
   "version": "1.15.0",
-  "description": "Cooky — built on CardMirror (Electron desktop wrapper)",
+  "description": "Margin — built on CardMirror (Electron desktop wrapper)",
   "author": "Anthony Trufanov",
   "homepage": "https://github.com/ant981228/cardmirror",
   "private": true,
@@ -24,9 +24,9 @@
     "dist:lite": "node scripts/inject-lite-build.cjs 1 && VITE_LITE=1 npm run dist -- -c.appId=com.cardmirror.lite -c.productName=\"CardMirror Lite\" -c.mac.artifactName=\"CardMirror-Lite-${version}-${arch}.${ext}\" -c.win.artifactName=\"CardMirror-Lite-Setup-${version}.${ext}\" -c.linux.artifactName=\"cardmirror-lite-${version}.${ext}\" -c.executableName=\"CardMirror Lite\" -c.linux.executableName=cardmirror-lite; node scripts/inject-lite-build.cjs 0"
   },
   "build": {
-    "appId": "com.cooky.app",
-    "productName": "Cooky",
-    "executableName": "cooky",
+    "appId": "com.margin.app",
+    "productName": "Margin",
+    "executableName": "margin",
     "electronVersion": "42.2.0",
     "directories": {
       "output": "release",
@@ -69,9 +69,15 @@
     "fileAssociations": [
       {
         "ext": "cmir",
-        "name": "Cooky Document",
-        "description": "Cooky native document",
+        "name": "Margin Document",
+        "description": "Margin native document",
         "role": "Editor"
+      },
+      {
+        "ext": "docx",
+        "name": "Word Document",
+        "role": "Editor",
+        "rank": "Default"
       }
     ],
     "mac": {
@@ -92,14 +98,14 @@
       ],
       "extendInfo": {
         "NSAppSleepDisabled": true,
-        "NSMicrophoneUsageDescription": "Cooky uses the microphone for voice control and dictation.",
-        "CFBundleDisplayName": "Cooky"
+        "NSMicrophoneUsageDescription": "Margin uses the microphone for voice control and dictation.",
+        "CFBundleDisplayName": "Margin"
       },
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "x64ArchFiles": "**/node_modules/@koromix/**",
-      "executableName": "Cooky"
+      "executableName": "Margin"
     },
     "win": {
       "target": [
@@ -128,7 +134,7 @@
           ]
         }
       ],
-      "artifactName": "cooky-${version}.${ext}"
+      "artifactName": "margin-${version}.${ext}"
     },
     "pacman": {
       "depends": [

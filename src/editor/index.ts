@@ -10,7 +10,7 @@
 import { EditorState, Plugin, Selection, TextSelection, type Command } from 'prosemirror-state';
 import { serializeRangesForClipboard, serializeNodesForClipboard } from './clipboard-slice.js';
 import { EditorView } from 'prosemirror-view';
-import { keymap } from 'prosemirror-keymap';
+import { keymap, keydownHandler } from 'prosemirror-keymap';
 import { history, redo, undo, redoDepth } from 'prosemirror-history';
 import { repeatLastActionPlugin, repeatLastAction, noteCommandRun, type RepeatKey } from './repeat-last-action.js';
 import { applyNumberingExport, exportFreezesNumbering, type NumberingExportMode } from './numbering-bake.js';
@@ -182,8 +182,7 @@ import { scheduleIdle, cancelIdle, type IdleHandle } from './idle-scheduler.js';
 import { CommentsColumn, addCommentToSelection, FC_PREFIX, AI_PREFIX, NOTE_PREFIX } from './comments-ui.js';
 import { runAiCreateCite } from './ai/cite-creator.js';
 import { runPfCreateCite } from './ai/pf-cite.js';
-import { caseModePlugin } from './case-mode/case-mode-plugin.js';
-import { analyzeArguments, openDock, openEvidenceSearch, setupDock, toggleCaseMode } from './lb-dock.js';
+import { openEvidenceSearch, setupDock } from './lb-dock.js';
 import '@fontsource-variable/inter';
 import { playStartupSplash } from './splash.js';
 import { greeting, maybeShowWelcome } from './welcome.js';
@@ -335,7 +334,7 @@ import {
   unregisterRibbonTooltip,
   reapplyAllRibbonTooltips,
 } from './ribbon-tooltips.js';
-import { availableRibbonCommandIds } from './ribbon-availability.js';
+import { availableRibbonCommandIds, isRibbonCommandAvailable } from './ribbon-availability.js';
 import { setIcon } from './icons.js';
 import { runSettingCommand, settingCommandLabel } from './setting-commands.js';
 import {
@@ -425,8 +424,18 @@ wireStatusNotices();
 setupAccent();
 // Startup intro, then (first launch) the welcome card.
 void playStartupSplash().then(maybeShowWelcome);
-// Cooky right dock: argument map + evidence search.
+// Margin right dock: argument map + evidence search.
 setupDock(() => view);
+// The Cut button shows only while the card cutter is switched on.
+const lbCutBtn = document.getElementById('lb-cut-btn');
+const syncCutBtn = (): void => {
+  const off = !isRibbonCommandAvailable('openCardCutter');
+  if (lbCutBtn) lbCutBtn.hidden = off;
+  const dockCut = document.getElementById('lb-dock-cut');
+  if (dockCut) dockCut.hidden = off;
+};
+syncCutBtn();
+settings.subscribe(syncCutBtn);
 for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-lb-command]')) {
   btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the editor's selection
   btn.addEventListener('click', () => {
@@ -434,6 +443,69 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-lb-command
     if (!view && VIEWLESS_RIBBON_COMMANDS.has(id)) runViewlessRibbon(id);
     else runRibbon(id);
   });
+}
+
+// The dock: each key shows its binding (fn-prefixed when macOS sends the
+// F-row as media keys), the style at the caret lights up, ⋯ toggles the
+// full toolbar.
+const fdock = document.getElementById('lb-fdock');
+if (fdock) {
+  const fApi = (window as unknown as { electronAPI?: { fKeysAreMedia?: () => Promise<boolean> } }).electronAPI;
+  let fnPrefix = '';
+  const labelKeys = (): void => {
+    for (const b of fdock.querySelectorAll<HTMLButtonElement>('[data-lb-command]')) {
+      const id = b.dataset['lbCommand'] as AnyCommandId;
+      const key = primaryKeyFor(id, settings.get('ribbonKeyOverrides'));
+      const shown = key ? (/^F\d/.test(key) ? fnPrefix : '') + formatKeyForDisplay(key) : '';
+      let kbd = b.querySelector('kbd');
+      if (!kbd) b.append((kbd = document.createElement('kbd')));
+      kbd.textContent = shown;
+      b.title = `${b.firstChild?.textContent ?? ''}${shown ? ` (${shown})` : ''}`;
+    }
+  };
+  labelKeys();
+  settings.subscribe(labelKeys);
+  void fApi?.fKeysAreMedia?.().then((media) => {
+    if (!media) return;
+    fnPrefix = 'fn ';
+    labelKeys();
+    if (!localStorage.getItem('lb-fn-tip')) {
+      localStorage.setItem('lb-fn-tip', '1');
+      showToast('Your Mac sends F1–F12 to brightness and volume. Hold fn with F4–F12, or turn on “Use F1, F2, etc. keys as standard function keys” in Keyboard settings.');
+    }
+  });
+  const more = document.getElementById('lb-fdock-more')!;
+  more.addEventListener('mousedown', (e) => e.preventDefault());
+  more.addEventListener('click', () => {
+    const on = document.documentElement.classList.toggle('lb-ribbon-full');
+    more.setAttribute('aria-pressed', String(on));
+  });
+  let queued = false;
+  const syncDockActive = (): void => {
+    queued = false;
+    const st = view?.state;
+    let node = '';
+    if (st) {
+      const { $from } = st.selection;
+      for (let d = $from.depth; d >= 0 && !node; d--) {
+        const n = $from.node(d).type.name;
+        if (n === 'pocket' || n === 'hat' || n === 'block' || n === 'tag') node = n;
+      }
+    }
+    for (const b of fdock.querySelectorAll<HTMLButtonElement>('[data-node]')) {
+      b.classList.toggle('lb-on', b.dataset['node'] === node);
+    }
+  };
+  const queueSync = (): void => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(syncDockActive);
+    }
+  };
+  // A style change keeps the caret where it is, so no selectionchange fires.
+  document.addEventListener('selectionchange', queueSync);
+  document.addEventListener('keyup', queueSync);
+  fdock.addEventListener('click', queueSync);
 }
 
 // (The pre-launch join-link and session-record gate overrides lived
@@ -1958,12 +2030,6 @@ const ribbonContext: RibbonContext = {
   openEvidenceSearch: () => {
     openEvidenceSearch();
   },
-  toggleCaseMode: () => {
-    toggleCaseMode();
-  },
-  analyzeArguments: () => {
-    analyzeArguments();
-  },
   reformatAllCites: () => {
     if (!view) return;
     void runReformatAllCites(view);
@@ -2131,6 +2197,9 @@ const ribbonContext: RibbonContext = {
   },
   saveSendDoc: () => {
     void runSaveSendDocFlow();
+  },
+  saveToGoogleDocs: () => {
+    void runSaveToGoogleDocsFlow();
   },
   saveReadDoc: () => {
     void runSaveReadDocFlow();
@@ -4211,16 +4280,10 @@ function initRibbonResizer(): void {
   // Each entry is the set of element IDs to hide/show together.
   // Adding a new group? Just append to this list.
   //
-  // Cooky: the structural styles (Pocket / Hat / Block / Tag) stay
-  // visible on laptop-width windows — debaters cut with them. The Cooky
-  // group's Underline / Emphasis / Highlight / Clear duplicate the
-  // character-style and color panels, so they give up their room first,
-  // and the rarely-used clusters go before either style panel.
+  // Margin: the structural styles (Pocket / Hat / Block / Tag) stay
+  // visible on laptop-width windows — debaters cut with them, so the
+  // rarely-used clusters go before either style panel.
   const panelIds: string[][] = [
-    ['lb-underline-btn',         // (a) Cooky's duplicate formatting buttons
-     'lb-emphasis-btn',
-     'lb-highlight-btn',
-     'lb-clear-btn'],
     ['custom-ribbon-panel'],     // (b) User custom buttons
     ['doc-name-chip'],           // (b) Active-doc filename pill (opt-in)
     ['numbering-panel'],         // (c) Card numbering cluster
@@ -4303,7 +4366,7 @@ function initRibbonResizer(): void {
     }
     return rightLeft - leftRight - centerWidth < overflowBuffer;
   };
-  // Cooky: every computer gets the same ribbon. When the window is too
+  // Margin: every computer gets the same ribbon. When the window is too
   // narrow for it, the whole ribbon scales down (CSS zoom on its three
   // sections) rather than dropping buttons, so a 13" laptop shows exactly
   // what a big display does, just smaller. Only below MIN_RIBBON_SCALE —
@@ -4595,6 +4658,22 @@ window.addEventListener('keydown', (e) => {
 // ProseMirror select-all still applies.
 document.addEventListener('keydown', suppressGuiSelectAll, true);
 
+// F-keys (Pocket F4 … Clear F12) keep working after a click on the dock,
+// outline or a panel: the ribbon keymap only sees keys while the editor is
+// focused, so run the same bindings against the active view and refocus it.
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || !view || !/^F\d{1,2}$/.test(e.key)) return;
+  const t = e.target as HTMLElement | null;
+  if (t?.closest('.ProseMirror, input, textarea, select, [contenteditable="true"]')) return;
+  const handler = keydownHandler(
+    buildRibbonKeymap(settings.get('ribbonKeyOverrides'), ribbonContext, recordCommandRun),
+  );
+  if (handler(view, e)) {
+    e.preventDefault();
+    view.focus();
+  }
+});
+
 /** Ribbon commands whose side effect doesn't read the doc / dispatch
  *  a transaction. Listed here so the global keydown handler can
  *  invoke them without a live view — single-doc startup is
@@ -4607,7 +4686,6 @@ const VIEWLESS_RIBBON_COMMANDS = new Set<AnyCommandId>([
   'openFile',
   'saveAs',
   'openEvidenceSearch',
-  'toggleCaseMode',
   'openShortcutsReference',
   // `newSpeechDocument` creates a fresh doc and routes it through a
   // slot — no source view required. The other three speech
@@ -4674,7 +4752,6 @@ function runViewlessRibbon(id: AnyCommandId): void {
     case 'save': ribbonContext.save(); return;
     case 'saveAs': ribbonContext.saveAs(); return;
     case 'openEvidenceSearch': ribbonContext.openEvidenceSearch(); return;
-    case 'toggleCaseMode': ribbonContext.toggleCaseMode(); return;
     case 'toggleAutosave': ribbonContext.toggleAutosave(); return;
     case 'openShortcutsReference': ribbonContext.openShortcutsReference(); return;
     case 'newSpeechDocument': ribbonContext.newSpeechDocument(); return;
@@ -5454,16 +5531,15 @@ function makeStarterDoc(): PMNode {
   const blank = () => n['paragraph']!.create(null);
 
   return n['doc']!.createChecked(null, [
-    n['pocket']!.create({ id: newHeadingId() }, schema.text('Welcome to Cooky')),
+    n['pocket']!.create({ id: newHeadingId() }, schema.text('Welcome to Margin')),
     paraText(
-      'Cooky is an editor for debate evidence, built on CardMirror, that reads and writes the same Word .docx files as Verbatim. The boxed heading above is a Pocket — Verbatim\'s name for a top-level section. Everything below is live: type in it, edit it, and try the shortcuts as you go.',
+      'Margin is an editor for debate evidence, built on CardMirror, that reads and writes the same Word .docx files as Verbatim. The boxed heading above is a Pocket — Verbatim\'s name for a top-level section. Everything below is live: type in it, edit it, and try the shortcuts as you go.',
     ),
     blank(),
-    n['hat']!.create({ id: newHeadingId() }, schema.text('What’s new in Cooky')),
+    n['hat']!.create({ id: newHeadingId() }, schema.text('What’s new in Margin')),
     paraIndented('Create PF Cite (Mod-Alt-X): paste an article link and get the full NSDA cite — author, qualifications, date, title, publication, link, date accessed — signed with your signature, with an empty tag line above it for your tag.'),
-    paraIndented('Evidence Search (Mod-Alt-Shift-E): search OpenCaselist in plain words and insert cards as they were cut.'),
-    paraIndented('Case mode (Mod-Alt-Shift-M): every card glows by its role — cyan uniqueness, gold link, orange internal link, red impact — and missing pieces appear as empty pink boxes with Find evidence.'),
-    paraIndented('Save (Mod-S): one button. A new document asks for a name, then saves a .docx into Documents/Cooky.'),
+    paraIndented('Evidence Search (Mod-Alt-Shift-E): search Logos and OpenCaselist in plain words and insert cards as they were cut.'),
+    paraIndented('Save (Mod-S): one button. A new document asks for a name, then saves a .docx into Documents/Margin.'),
     paraIndented('Shrink (Mod-8) now keeps highlighted and formatted text full size, like Verbatim.'),
     blank(),
     paraText(
@@ -5645,7 +5721,7 @@ function makeMobileStarterDoc(): PMNode {
   const blank = () => n['paragraph']!.create(null);
 
   return n['doc']!.createChecked(null, [
-    n['pocket']!.create({ id: newHeadingId() }, schema.text('Welcome to Cooky')),
+    n['pocket']!.create({ id: newHeadingId() }, schema.text('Welcome to Margin')),
     paraText(
       'This is the mobile view — a quick way to read, navigate, and lightly edit your debate files. It opens and saves the same Word .docx files as Verbatim and the CardMirror desktop app.',
     ),
@@ -5926,9 +6002,6 @@ export function buildEditorPlugins(targetUid?: string | null): Plugin[] {
     // transaction lock + relayout hook (see reader-view.ts).
     readerViewPlugin,
     highlightFrequencyPlugin,
-    // Case mode: argument-role glows + missing-piece boxes (decorations
-    // only — see case-mode/case-mode-plugin.ts).
-    caseModePlugin,
     // Swallow the browser's `dragstart` on the editor's content-
     // editable so the user can't initiate a text-move drag from a
     // selection. (Text drag-and-drop never worked reliably, so it's
@@ -7345,7 +7418,6 @@ const homeCallbacks: HomeScreenCallbacks = {
     void loadSettingsUi().then((m) => m.openSettings());
   },
   startFlow: (kind) => {
-    if (kind === 'case' || kind === 'block') settings.set('cuttingMode', kind);
     homeCallbacks.newDoc();
     // The new doc mounts asynchronously; act once a view is up.
     let tries = 0;
@@ -7354,8 +7426,7 @@ const homeCallbacks: HomeScreenCallbacks = {
         setTimeout(go, 50);
         return;
       }
-      if (kind === 'case') openDock('map');
-      else if (kind === 'cite') runRibbon('pfCreateCite');
+      if (kind === 'cite') runRibbon('pfCreateCite');
       else if (kind === 'evidence') openEvidenceSearch();
     };
     setTimeout(go, 50);
@@ -8138,12 +8209,12 @@ function updateWindowTitle(): void {
   if (multiDocActive && multiDocGetAllFilenames) {
     const names = multiDocGetAllFilenames().filter((n): n is string => !!n);
     document.title = names.length > 0
-      ? `${names.join(' · ')} — Cooky`
-      : 'Cooky';
+      ? `${names.join(' · ')} — Margin`
+      : 'Margin';
   } else {
     document.title = focused.filename
-      ? `${focused.filename} — Cooky`
-      : 'Cooky';
+      ? `${focused.filename} — Margin`
+      : 'Margin';
   }
   // In-app filename chip. The chip itself is CSS-hidden in
   // multi-pane mode (each per-pane chip shows the pane's own
@@ -8369,7 +8440,7 @@ async function confirmDocxDropsLiveLinks(): Promise<boolean> {
  *  flow now surfaces as an explicit dialog and reads as a failed save. */
 /** First save of a never-saved doc on desktop: ask for a name (the
  *  doc's own name pre-filled unless it's still "Untitled"), then write a
- *  full-fidelity .docx into ~/Documents/Cooky and adopt it as the
+ *  full-fidelity .docx into ~/Documents/Margin and adopt it as the
  *  working file, so later saves go in place and recents can reopen it.
  *  Returns null when this host can't (caller falls back to Save As). */
 async function runFirstSaveFlow(): Promise<boolean | null> {
@@ -8382,7 +8453,7 @@ async function runFirstSaveFlow(): Promise<boolean | null> {
     initial: /^untitled( document)?( \(\d+\))?$/i.test(current) ? '' : current,
     placeholder: 'e.g. 1AC Data Centers',
     okLabel: 'Save',
-    detail: 'Saved as a .docx in Documents/Cooky.',
+    detail: 'Saved as a .docx in Documents/Margin.',
   });
   if (typed == null) return false;
   const stem = basenameWithoutExt(typed.trim()) || 'Untitled';
@@ -8398,7 +8469,16 @@ async function runFirstSaveFlow(): Promise<boolean | null> {
     ),
     filename,
   );
-  const result = await electron.saveNewDoc(filename, bytes);
+  let result: { name: string; handle: string } | null;
+  try {
+    result = await electron.saveNewDoc(filename, bytes);
+  } catch (err) {
+    // Documents/Margin refused the write (macOS folder access denied, disk
+    // full, …): let the user pick a folder instead of losing the save.
+    console.error('First save failed:', err);
+    showToast(`Couldn't save to Documents/Margin (${fileLockedMessage(err) ?? (err instanceof Error ? err.message : String(err))}). Pick a folder instead.`, { durationMs: 5000 });
+    return null;
+  }
   if (!result) return null;
   // Never-saved doc: its annotations MOVE to the new file (same as a
   // full Save As with no on-disk original).
@@ -8410,8 +8490,48 @@ async function runFirstSaveFlow(): Promise<boolean | null> {
   commitClean();
   flashSaveSuccess();
   markNonPristineStarter();
-  showToast(`Saved ${result.name} to Documents/Cooky`, { durationMs: 3000 });
+  showToast(`Saved ${result.name} to Documents/Margin`, { durationMs: 3000 });
   return true;
+}
+
+/** Save to Google Docs: a .docx copy into Google Drive for desktop's
+ *  My Drive/Margin (Drive syncs it; it opens in Google Docs). Without
+ *  Drive for desktop, a copy is written locally and Google Drive opens
+ *  so the user can drop it in. The working document is untouched. */
+async function runSaveToGoogleDocsFlow(): Promise<void> {
+  const file = activeFile();
+  const filename = `${basenameWithoutExt(file.filename ?? '') || 'Untitled'}.docx`;
+  if (!(await confirmDocxDropsLiveLinks())) return;
+  try {
+    const bytes = await warnIfSlow(
+      serializeForSave('docx', { includeComments: true, includeAnalytics: true, includeUndertags: true, readMode: false }),
+      filename,
+    );
+    const host = getElectronHost();
+    const inDrive = host ? await host.saveToGoogleDrive(filename, bytes) : null;
+    if (inDrive) {
+      showToast(`Saved ${inDrive.name} to Google Drive › Margin. It opens in Google Docs once Drive syncs.`, { durationMs: 5000 });
+      void host!.openExternal('https://drive.google.com/drive/recent');
+      return;
+    }
+    // shortcut: no Drive for desktop → manual upload; a Drive API upload needs a Google OAuth client.
+    const local = host ? await host.saveNewDoc(filename, bytes) : null;
+    if (host && local) {
+      void host.showItemInFolder(local.handle);
+      void host.openExternal('https://drive.google.com/drive/my-drive');
+      showToast(`Drag ${local.name} into Google Drive, then open it with Google Docs. (Install Google Drive for desktop to make this one click.)`, { durationMs: 8000 });
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+    showToast(`Downloaded ${filename}. Drag it into Google Drive, then open it with Google Docs.`, { durationMs: 8000 });
+  } catch (err) {
+    console.error('Save to Google Docs failed:', err);
+    void alertDialog(`Couldn't save to Google Docs: ${fileLockedMessage(err) ?? (err instanceof Error ? err.message : String(err))}`);
+  }
 }
 
 export async function runSaveAsFlow(): Promise<boolean> {

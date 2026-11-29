@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Cooky — a debate-card editor built on CardMirror: cut, cite, and research evidence, with Verbatim-compatible .docx." />
-    <meta name="theme-color" content="#22d3ee" />
+    <meta name="description" content="Margin — a debate-card editor built on CardMirror: cut, cite, and research evidence, with Verbatim-compatible .docx." />
+    <meta name="theme-color" content="#fbfbfa" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <title>Cooky</title>
+    <title>Margin</title>
     <!-- Startup intro gate: decided synchronously, before the first paint,
          so the intro (markup at the top of <body>) is the first thing on
          screen. Desktop plays it in the launch window (?launch=1); the web
@@ -43,14 +43,8 @@
   <body>
     <div id="lb-intro" class="lb-intro" aria-hidden="true">
       <div class="lb-intro-stage">
-        <div class="lb-orb-glow">
-          <div class="lb-orb">
-            <div class="lb-orb-field lb-orb-field-a"></div>
-            <div class="lb-orb-field lb-orb-field-b"></div>
-            <div class="lb-orb-sheen"></div>
-          </div>
-        </div>
-        <div class="lb-intro-word"><span style="--i:0">C</span><span style="--i:1">o</span><span style="--i:2">o</span><span style="--i:3">k</span><span style="--i:4">y</span></div>
+        <div class="lb-orb"></div>
+        <div class="lb-intro-word"><span style="--i:0">M</span><span style="--i:1">a</span><span style="--i:2">r</span><span style="--i:3">g</span><span style="--i:4">i</span><span style="--i:5">n</span></div>
         <div class="lb-intro-sub">Cut cards · Write cites · Find evidence</div>
         <div class="lb-intro-by">by arjun</div>
       </div>
@@ -74,7 +68,7 @@
         <div id="file-stack" class="ribbon-button-stack">
           <button id="open-btn" type="button" title="Open a document" aria-label="Open"><span class="pmd-icon pmd-icon-open" aria-hidden="true"></span></button>
           <button id="new-btn" type="button" title="New document" aria-label="New document"><span class="pmd-icon pmd-icon-new" aria-hidden="true"></span></button>
-          <!-- Cooky: Save lives in the Cooky panel (one Save button). -->
+          <!-- Margin: Save lives in the Margin panel (one Save button). -->
           <button id="export-btn" type="button" disabled hidden style="display:none" title="Save" aria-label="Save"><span class="pmd-icon pmd-icon-save" aria-hidden="true"></span></button>
           <button id="autosave-btn" type="button" aria-pressed="false"
                   title="Autosave is off — click to turn on" aria-label="Toggle autosave"><span class="pmd-icon pmd-icon-autosave" aria-hidden="true"></span></button>
@@ -243,29 +237,24 @@
           <button id="reader-view-btn" class="ribbon-doc-ops-btn" type="button"
                   title="Reading view" aria-label="Reading view"><span class="pmd-icon pmd-icon-book" aria-hidden="true"></span></button>
         </div>
-        <!-- Cooky: the everyday additions, labeled so they're
-             findable without the shortcuts (4 × 2). -->
-        <div id="lb-ops-panel" class="lb-ribbon-group" role="group" aria-label="Cooky">
+        <!-- Margin: the everyday additions, labeled so they're
+             findable without the shortcuts. -->
+        <div id="lb-ops-panel" class="lb-ribbon-group" role="group" aria-label="Margin">
           <button class="lb-ribbon-btn" type="button" data-lb-command="pfCreateCite"
                   title="Create PF Cite — paste an article link (⌘⌥X)">PF Cite</button>
           <button class="lb-ribbon-btn" type="button" data-lb-command="openEvidenceSearch"
                   title="Evidence Search on OpenCaselist (⌘⌥⇧E)">Evidence</button>
-          <button id="lb-mode-btn" class="lb-ribbon-btn" type="button" data-lb-command="toggleCaseMode"
-                  aria-pressed="false" title="Switch Case / Block mode (⌘⌥⇧M)">Block mode</button>
           <button id="lb-save-btn" class="lb-ribbon-btn" type="button" data-lb-command="save"
-                  title="Save (⌘S) — a new document asks for a name, then saves a .docx into Documents/Cooky">Save</button>
+                  title="Save (⌘S) — a new document asks for a name, then saves a .docx into Documents/Margin">Save</button>
+          <button id="lb-gdocs-btn" class="lb-ribbon-btn" type="button" data-lb-command="saveToGoogleDocs"
+                  title="Save a copy to Google Docs (through Google Drive)">Google Docs</button>
           <button class="lb-ribbon-btn" type="button" data-lb-command="shrink"
                   title="Shrink the card's plain text — select a whole card to shrink only unhighlighted, unformatted text (⌘8)">Shrink</button>
-          <button id="lb-underline-btn" class="lb-ribbon-btn" type="button" data-lb-command="applyUnderline"
-                  title="Underline (F9, or ⌘⌥U on Mac) — change in Settings → Keyboard shortcuts">Underline</button>
-          <button id="lb-emphasis-btn" class="lb-ribbon-btn" type="button" data-lb-command="applyEmphasis"
-                  title="Emphasis (F10, or ⌘⌥E on Mac) — change in Settings → Keyboard shortcuts">Emphasis</button>
-          <button id="lb-highlight-btn" class="lb-ribbon-btn" type="button" data-lb-command="applyHighlight"
-                  title="Highlight (F11, or ⌘⌥Y on Mac) — change in Settings → Keyboard shortcuts">Highlight</button>
+          <button id="lb-cut-btn" class="lb-ribbon-btn" type="button" data-lb-command="openCardCutter"
+                  aria-haspopup="dialog" hidden
+                  title="Cut the card at the cursor — pick a read length, then Cut (⌘↩)">Cut card <span aria-hidden="true">▾</span></button>
           <button id="lb-theme-btn" class="lb-ribbon-btn" type="button"
                   title="Switch between light and dark mode">Dark</button>
-          <button id="lb-clear-btn" class="lb-ribbon-btn" type="button" data-lb-command="clearToNormal"
-                  title="Clear to Normal — strips formatting back to plain text, like Verbatim (F12)">Clear</button>
         </div>
         <div id="comments-ops-panel" class="ribbon-doc-ops-panel ribbon-doc-ops-panel-3col" role="group" aria-label="Comments">
           <!-- 2-row × 3-col grid (row-major):
@@ -341,6 +330,23 @@
         </div>
       </div>
     </header>
+    <!-- The dock: the everyday card formatting, one press each, with its
+         key. ⋯ shows the full toolbar. Labels and keys filled by index.ts. -->
+    <nav id="lb-fdock" class="lb-fdock" aria-label="Card formatting">
+      <button type="button" data-lb-command="setPocket" data-node="pocket">Pocket</button>
+      <button type="button" data-lb-command="setHat" data-node="hat">Hat</button>
+      <button type="button" data-lb-command="setBlock" data-node="block">Block</button>
+      <button type="button" data-lb-command="setTag" data-node="tag">Tag</button>
+      <button type="button" data-lb-command="applyCite">Cite</button>
+      <span class="lb-fdock-sep" aria-hidden="true"></span>
+      <button type="button" data-lb-command="applyUnderline" class="lb-fdock-u">Underline</button>
+      <button type="button" data-lb-command="applyEmphasis" class="lb-fdock-e">Emphasis</button>
+      <button type="button" data-lb-command="applyHighlight" class="lb-fdock-h"><span>Highlight</span></button>
+      <button type="button" data-lb-command="clearToNormal">Clear</button>
+      <span class="lb-fdock-sep" aria-hidden="true"></span>
+      <button id="lb-dock-cut" type="button" data-lb-command="openCardCutter" aria-haspopup="dialog">Cut</button>
+      <button id="lb-fdock-more" type="button" aria-pressed="false" title="Show the full toolbar">⋯<kbd>More</kbd></button>
+    </nav>
     <div id="nav-panel"></div>
     <div id="speech-doc-banner" hidden>
       <span class="pmd-speech-doc-banner-icon pmd-icon pmd-icon-mic" aria-hidden="true"></span>

@@ -63,6 +63,31 @@ export function defaultReadTimeSec(): number | null {
   return best;
 }
 
+/** Opened from the ribbon's Cut button: drop the panel down from it as
+ *  a popover instead of the bottom-left corner. */
+function anchorUnderCutButton(panel: HTMLElement): void {
+  // The dock's Cut opens the panel upward; the toolbar's drops it down.
+  const btn = [document.getElementById('lb-dock-cut'), document.getElementById('lb-cut-btn')].find(
+    (b) => b && !b.hidden && b.getBoundingClientRect().width > 0,
+  );
+  if (!btn) return;
+  const r = btn.getBoundingClientRect();
+  panel.classList.add('pmd-cardcutter-popover');
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - panel.offsetWidth - 8));
+  panel.style.left = `${left}px`;
+  if (btn.id === 'lb-dock-cut') {
+    panel.style.top = 'auto';
+    panel.style.bottom = `${window.innerHeight - r.top + 8}px`;
+  } else panel.style.top = `${r.bottom + 6}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  new MutationObserver((_, obs) => {
+    if (!panel.isConnected) {
+      btn.setAttribute('aria-expanded', 'false');
+      obs.disconnect();
+    }
+  }).observe(document.body, { childList: true });
+}
+
 export async function openCutLaunchSheet(view: EditorView, targetCardId?: string): Promise<void> {
   if (!(await ensureEngine())) {
     showToast('Card-cutter engine not loaded.');
@@ -196,7 +221,8 @@ export async function openCutLaunchSheet(view: EditorView, targetCardId?: string
   const noCap = document.createElement('button');
   noCap.type = 'button';
   noCap.className = 'pmd-cardcutter-chip';
-  noCap.textContent = 'Efficient (no limit)';
+  noCap.textContent = 'Any';
+  noCap.title = 'Efficient: as tight as the card allows, no time cap';
   noCap.setAttribute('aria-pressed', String(readTimeSec === null));
   noCap.addEventListener('click', () => {
     readTimeSec = null;
@@ -207,7 +233,8 @@ export async function openCutLaunchSheet(view: EditorView, targetCardId?: string
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pmd-cardcutter-chip';
-    b.textContent = `≤ ${sec}s · ~${Math.round((sec * wpm) / 60)}w`;
+    b.textContent = `${sec}s`;
+    b.title = `At most ${sec} seconds, about ${Math.round((sec * wpm) / 60)} words at your reading speed`;
     b.setAttribute('aria-pressed', String(readTimeSec === sec));
     b.addEventListener('click', () => {
       readTimeSec = sec;
@@ -226,12 +253,11 @@ export async function openCutLaunchSheet(view: EditorView, targetCardId?: string
   // stated purpose. Optional: blank = infer from the file context.
   const intentSection = document.createElement('div');
   intentSection.className = 'pmd-cardcutter-section';
-  intentSection.appendChild(label('What’s this cut for? (optional)'));
+  intentSection.appendChild(label('For (optional)'));
   const intentInput = document.createElement('textarea');
   intentInput.className = 'pmd-cardcutter-intent';
-  intentInput.rows = 2;
-  intentInput.placeholder =
-    'e.g. “2AC answer to the courts counterplan — the delay warrant matters most”';
+  intentInput.rows = 1;
+  intentInput.placeholder = 'e.g. 2AC answer to the courts CP';
   intentSection.appendChild(intentInput);
   dialog.appendChild(intentSection);
 
@@ -242,11 +268,10 @@ export async function openCutLaunchSheet(view: EditorView, targetCardId?: string
   // this cut's play-up / play-down directives.
   const flagSection = document.createElement('div');
   flagSection.className = 'pmd-cardcutter-section';
-  flagSection.appendChild(label('Play up / play down (optional)'));
   const flagHint = document.createElement('div');
   flagHint.className = 'pmd-cardcutter-flag-hint';
   flagHint.innerHTML =
-    'Select text in the card, then press <kbd>U</kbd> to play up (green) or <kbd>D</kbd> to play down (red).';
+    'Select text in the card, then <kbd>U</kbd> / <kbd>D</kbd> marks it play up / play down.';
   flagSection.appendChild(flagHint);
   const flagList = document.createElement('div');
   flagSection.appendChild(flagList);
@@ -285,6 +310,7 @@ export async function openCutLaunchSheet(view: EditorView, targetCardId?: string
   document.addEventListener('keyup', retrackBox, true);
   document.addEventListener('mouseup', retrackBox, true);
   document.body.appendChild(dialog);
+  anchorUnderCutButton(dialog);
 
   async function onGo(): Promise<void> {
     // Keep the flags — cutFocusedCard consumes and clears them (and
@@ -691,11 +717,10 @@ function openHighlightDownSheet(view: EditorView, target: FocusedCard): void {
   // ── Point at parts of the card (U / D) ──
   const flagSection = document.createElement('div');
   flagSection.className = 'pmd-cardcutter-section';
-  flagSection.appendChild(label('Play up / play down (optional)'));
   const flagHint = document.createElement('div');
   flagHint.className = 'pmd-cardcutter-flag-hint';
   flagHint.innerHTML =
-    'Select text in the card, then press <kbd>U</kbd> to play up (green) or <kbd>D</kbd> to play down (red).';
+    'Select text in the card, then <kbd>U</kbd> / <kbd>D</kbd> marks it play up / play down.';
   flagSection.appendChild(flagHint);
   const flagList = document.createElement('div');
   flagSection.appendChild(flagList);
@@ -748,6 +773,7 @@ function openHighlightDownSheet(view: EditorView, target: FocusedCard): void {
   document.addEventListener('keyup', retrackBox, true);
   document.addEventListener('mouseup', retrackBox, true);
   document.body.appendChild(dialog);
+  anchorUnderCutButton(dialog);
 }
 
 // ── Post-cut review registry: cursor-driven multiplexing ──
@@ -974,6 +1000,7 @@ function openPostCutReview(view: EditorView, cardId: string): void {
   document.addEventListener('keyup', retrackBox, true);
   document.addEventListener('mouseup', retrackBox, true);
   document.body.appendChild(dialog);
+  anchorUnderCutButton(dialog);
 
   // Register with the cursor-driven multiplexer. A fresh cut's review
   // takes the foreground (its card is where the user just was); any

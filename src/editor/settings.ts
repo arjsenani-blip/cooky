@@ -1603,8 +1603,6 @@ export interface Settings {
   /** OpenCaselist caselist slug the evidence search uses (e.g.
    *  `hspf25`). Empty → the newest Public Forum caselist. */
   caselistSlug: string;
-  /** Case cutting (argument map + glows + gap boxes) vs block cutting. */
-  cuttingMode: 'case' | 'block';
   /** Page view: the document as a centered sheet of paper. */
   pageView: boolean;
   /** Your name, for the home screen greeting. */
@@ -2082,10 +2080,9 @@ const DEFAULTS: Settings = {
   aiCitePrompt: '',
   citeSignature: '// arjun 🦡',
   caselistSlug: '',
-  cuttingMode: 'block',
   pageView: true,
   userName: '',
-  accentColor: '#22d3ee',
+  accentColor: '#2383e2',
   onboarded: false,
   startupAnimation: true,
   startupSound: true,
@@ -2352,7 +2349,7 @@ export const SETTING_METADATA: SettingMeta[] = [
     description: 'Used to greet you on the home screen.',
     kind: 'text',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
     aliases: ['name', 'greeting', 'profile'],
   },
   {
@@ -2362,15 +2359,15 @@ export const SETTING_METADATA: SettingMeta[] = [
       'Added to the end of every cite the cite creators make, so your cards are signed as you cut them. Leave empty for none.',
     kind: 'text',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
   },
   {
     key: 'accentColor',
     label: 'Accent color',
-    description: 'The color of buttons, highlights and glows throughout Cooky. Any color works — text shades are adjusted to stay readable.',
+    description: 'The color of buttons, highlights and glows throughout Margin. Any color works — text shades are adjusted to stay readable.',
     kind: 'color',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
     aliases: ['accent', 'theme color', 'color', 'brand color'],
   },
   {
@@ -2379,16 +2376,16 @@ export const SETTING_METADATA: SettingMeta[] = [
     description: 'Show the document as a centered page, like a PDF or Word’s print layout. Turn off to let text fill the window.',
     kind: 'toggle',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
     aliases: ['page view', 'pdf view', 'print layout', 'paper', 'centered document'],
   },
   {
     key: 'startupAnimation',
     label: 'Startup animation',
-    description: 'Play the Cooky animation when the app opens.',
+    description: 'Play the Margin animation when the app opens.',
     kind: 'toggle',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
     aliases: ['splash', 'intro', 'launch animation'],
   },
   {
@@ -2397,7 +2394,7 @@ export const SETTING_METADATA: SettingMeta[] = [
     description: 'Play the chime with the startup animation.',
     kind: 'toggle',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
     dependsOn: 'startupAnimation',
     aliases: ['chime', 'launch sound'],
   },
@@ -2408,7 +2405,7 @@ export const SETTING_METADATA: SettingMeta[] = [
       'Which caselist Evidence Search looks in, by its short name (for example hspf25 or hspolicy25). Leave empty to use the newest Public Forum caselist.',
     kind: 'text',
     category: 'general',
-    section: 'Cooky',
+    section: 'Margin',
   },
   {
     key: 'multiDocWorkspace',
@@ -5378,12 +5375,14 @@ function sanitize(s: Settings): Settings {
       typeof s.aiCitePrompt === 'string' ? s.aiCitePrompt : DEFAULTS.aiCitePrompt,
     citeSignature:
       typeof s.citeSignature === 'string' ? s.citeSignature.slice(0, 80) : DEFAULTS.citeSignature,
-    cuttingMode: s.cuttingMode === 'case' ? 'case' : 'block',
     pageView: s.pageView !== false,
     userName: typeof s.userName === 'string' ? s.userName.slice(0, 60) : DEFAULTS.userName,
     onboarded: s.onboarded === true,
     accentColor:
-      typeof s.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(s.accentColor) ? s.accentColor.toLowerCase() : DEFAULTS.accentColor,
+      // '#22d3ee' was the old cyan default: it moves to the new one.
+      typeof s.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(s.accentColor) && s.accentColor.toLowerCase() !== '#22d3ee'
+        ? s.accentColor.toLowerCase()
+        : DEFAULTS.accentColor,
     startupAnimation: s.startupAnimation !== false,
     startupSound: s.startupSound !== false,
     caselistSlug:
