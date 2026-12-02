@@ -315,7 +315,7 @@ body.lb-page-view:not(.pmd-multi-doc) #editor {
 body.lb-page-view :is(#editor, .pmd-pane-editor) { background: transparent; }
 body.lb-page-view :is(#editor, .pmd-pane-editor) .ProseMirror {
   box-sizing: border-box;
-  max-width: min(8.5in, calc(100% - 48px));
+  max-width: min(11in, calc(100% - 48px));
   min-height: 11in;
   margin: 28px auto 72px;
   padding: clamp(28px, 9%, 0.9in) clamp(20px, 9%, 0.85in);
@@ -329,14 +329,6 @@ body.lb-page-view .pmd-pane-editor .ProseMirror {
 }
 /* With page view, the card sits on paper so the sheet stands out. */
 body.lb-page-view:not(.pmd-multi-doc) #app { background: var(--lb-raised); }
-/* Center the page on the WINDOW, not beside the side panes. */
-@media (min-width: 1100px) {
-  body.lb-page-view:not(.pmd-multi-doc) #editor {
-    padding-left: calc(max(0px, var(--lb-right-chrome) - var(--lb-left-chrome)) / var(--lb-z));
-    padding-right: calc(max(0px, var(--lb-left-chrome) - var(--lb-right-chrome)) / var(--lb-z));
-  }
-}
-
 /* ── Dock: a side panel like Notion's ────────────────────────────── */
 
 .lb-dock {
@@ -878,80 +870,246 @@ html.lb-booting .lb-intro.lb-intro-out { animation: lb-fade-out 0.35s ease forwa
 }
 .pmd-cardcutter-panel .pmd-route-cancel:hover { background: var(--lb-hover); }
 
-/* ── Dock layout ──────────────────────────────────────────────────────
-   The top bar keeps only file actions; card formatting lives in a
-   floating dock at the bottom. ⋯ in the dock brings the full toolbar
-   back (html.lb-ribbon-full). */
-html:not(.lb-ribbon-full) { --ribbon-height: 2.9rem; }
-html:not(.lb-ribbon-full) #ribbon .ribbon-left > :not(#lb-ops-panel),
-html:not(.lb-ribbon-full) #ribbon #lb-cut-btn { display: none !important; }
-html:not(.lb-ribbon-full) #ribbon .lb-ribbon-group {
-  display: flex;
-  align-items: center;
-  border-left: 0;
-  padding: 0;
-}
-html:not(.lb-ribbon-full) #ribbon .ribbon-right-grid {
-  display: flex;
-  gap: 2px;
-}
-html:not(.lb-ribbon-full) #ribbon .ribbon-right-grid > [hidden] { display: none; }
+/* ── Sidebar card ─────────────────────────────────────────────────────
+   One floating card on the left holds everything: the doc's name and
+   save actions, the F-key styles, the outline, the tools and the word
+   count. No top bar, no status bar, no dock. ⋯ in the card brings the
+   full toolbar back (html.lb-ribbon-full); the home screen and the
+   multi-doc layout keep the toolbar. */
+:root { --lb-shadow-float: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 2px 4px rgba(15, 15, 15, 0.05), 0 12px 32px rgba(15, 15, 15, 0.1); }
+:root[data-theme="dark"] { --lb-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 2px 4px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45); }
 
-.lb-fdock {
+html:not(.lb-ribbon-full):not(.pmd-home-active) body:not(.pmd-multi-doc) { --ribbon-height: 0px; }
+html:not(.lb-ribbon-full):not(.pmd-home-active) body:not(.pmd-multi-doc) #ribbon { display: none; }
+/* Toolbar on the home screen (and the full one): file actions only. */
+html.pmd-home-active:not(.lb-ribbon-full) { --ribbon-height: 2.9rem; }
+html.pmd-home-active:not(.lb-ribbon-full) #ribbon .ribbon-left > * { display: none !important; }
+html.pmd-home-active:not(.lb-ribbon-full) #ribbon .ribbon-right-grid { display: flex; gap: 2px; }
+html.pmd-home-active:not(.lb-ribbon-full) #ribbon .ribbon-right-grid > [hidden] { display: none; }
+
+/* The page and the evidence panel float too, a gap from every edge. */
+body:not(.pmd-multi-doc) { --status-bar-height: 0px; }
+html body:not(.pmd-multi-doc) #app {
+  top: calc(var(--ribbon-height) + var(--lb-gap));
+  bottom: var(--lb-gap);
+  box-shadow: var(--lb-shadow-float);
+}
+.lb-dock { top: calc(var(--ribbon-height) + var(--lb-gap)); bottom: var(--lb-gap); box-shadow: var(--lb-shadow-float); }
+
+/* What's left of the status bar (zoom, notices, updates) sits quietly in
+   the page area's bottom-right corner. */
+html body:not(.pmd-multi-doc) #status-bar {
+  left: auto;
+  right: calc(var(--lb-right-chrome) + var(--lb-gap) + 18px);
+  bottom: calc(var(--lb-gap) + 6px);
+  height: 26px;
+  padding: 0 4px;
+  border-radius: var(--lb-r);
+  background: transparent;
+  z-index: 20;
+}
+html body:not(.pmd-multi-doc) #status-bar .status-spacer { display: none; }
+
+.lb-side {
   position: fixed;
-  z-index: 210;
-  bottom: calc(var(--status-bar-height) + 14px);
-  left: calc((var(--lb-left-chrome) + 100vw - var(--lb-right-chrome)) / 2);
-  transform: translateX(-50%);
+  z-index: 30;
+  top: calc(var(--ribbon-height) + var(--lb-gap));
+  bottom: var(--lb-gap);
+  left: var(--lb-gap);
+  width: calc(var(--nav-width) - var(--lb-gap) * 2);
   display: flex;
-  align-items: stretch;
-  gap: 2px;
-  padding: 5px;
-  background: var(--lb-card);
+  flex-direction: column;
   border-radius: 12px;
-  box-shadow: var(--lb-shadow-md);
+  background: var(--lb-card);
+  box-shadow: var(--lb-shadow-float);
   font-family: var(--lb-font);
+  color: var(--lb-ink);
+  overflow: hidden;
   user-select: none;
 }
-html.pmd-home-active .lb-fdock,
-body.pmd-multi-doc .lb-fdock { display: none; }
-.lb-fdock button {
-  min-width: 58px;
-  height: 46px;
-  padding: 4px 8px 3px;
+:root[data-theme="dark"] .lb-side { background: #232322; }
+body.pmd-nav-hidden .lb-side,
+html.pmd-home-active .lb-side,
+body.pmd-multi-doc .lb-side { display: none; }
+/* The card sits a gap from the page. */
+html body:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app { left: var(--lb-left-chrome); }
+
+.lb-side-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 10px 4px 16px;
+}
+.lb-side-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-side-icon {
+  flex: none;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--lb-r);
+  background: transparent;
+  color: var(--lb-muted);
+  font: 500 14px/1 var(--lb-font);
+  cursor: pointer;
+}
+.lb-side-icon.lb-side-text { font-size: 12px; }
+.lb-side-icon:hover,
+.lb-side-tool:hover { background: var(--lb-hover); color: var(--lb-ink); }
+.lb-side-icon[aria-pressed='true'] { background: var(--lb-press); color: var(--lb-ink); }
+
+.lb-side-label {
+  margin: 12px 4px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lb-faint);
+}
+.lb-fdock { padding: 0 12px 4px; }
+.lb-keys { display: grid; gap: 4px; }
+.lb-keys-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lb-keys-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lb-keys button {
+  min-width: 0;
+  height: 48px;
+  padding: 4px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 5px;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
+  border-radius: var(--lb-r-lg);
+  background: var(--lb-raised);
   color: var(--lb-ink);
-  font: 500 12.5px/1.1 var(--lb-font);
+  font: 500 12px/1.1 var(--lb-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+:root[data-theme="dark"] .lb-keys button { background: #2c2c2a; }
+.lb-keys button:hover { background: var(--lb-press); }
+.lb-keys button:active { transform: translateY(1px); }
+.lb-keys button[hidden] { display: none; }
+.lb-keys button.lb-on { background: var(--lb-ink); color: var(--lb-card); }
+:root[data-theme="dark"] .lb-keys button.lb-on { background: #e6e5e3; color: #191919; }
+.lb-fdock kbd {
+  font: 500 9.5px/13px var(--lb-font);
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--lb-muted);
+  background: var(--lb-card);
+  box-shadow: inset 0 0 0 1px var(--lb-hairline), inset 0 -1px 0 var(--lb-hairline);
+  letter-spacing: 0.02em;
+}
+:root[data-theme="dark"] .lb-fdock kbd { background: #1e1e1d; }
+:root .lb-fdock button.lb-on kbd { color: inherit; background: transparent; box-shadow: inset 0 0 0 1px currentColor; opacity: 0.6; }
+.lb-fdock kbd:empty { display: none; }
+/* Each mark shows what it does to text. */
+.lb-k-cite span { font-weight: 700; }
+.lb-k-u span { text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+.lb-k-e span { font-weight: 700; font-size: 11px; padding: 0 3px; box-shadow: inset 0 0 0 1.3px currentColor; }
+.lb-k-h span { background: #fff176; color: #2f2e2b; padding: 0 4px; border-radius: 2px; font-size: 11px; }
+.lb-keys .lb-k-clear { color: var(--lb-muted); }
+
+/* The outline fills the middle of the card and scrolls. */
+.lb-side .pmd-nav-panel {
+  position: relative;
+  inset: auto;
+  width: auto;
+  flex: 1;
+  min-height: 0;
+  z-index: auto;
+  margin-top: 6px;
+  background: transparent;
+  border: 0;
+}
+.lb-side .pmd-nav-panel header { padding: 4px 10px 4px 16px; }
+.lb-side .pmd-nav-resize-handle { display: none; }
+
+.lb-side-foot {
+  margin-top: auto;
+  padding: 8px 4px 10px;
+  border-top: 1px solid var(--lb-hairline);
+}
+.lb-side-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 6px;
+  font-size: 11.5px;
+  color: var(--lb-muted);
+  min-width: 0;
+}
+.lb-side-count .status-bar-btn {
+  border: 0;
+  background: transparent;
+  color: var(--lb-faint);
+  padding: 0 4px;
+  border-radius: var(--lb-r-sm);
+  cursor: pointer;
+}
+.lb-side-count .status-bar-btn:hover { background: var(--lb-hover); color: var(--lb-ink); }
+.lb-side-count .status-segment { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0; }
+.lb-side-tools { display: flex; align-items: center; gap: 1px; }
+.lb-side-spacer { flex: 1; }
+.lb-side-tool {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--lb-r);
+  background: transparent;
+  color: var(--pmd-c-text-secondary);
+  font: 500 12px/1 var(--lb-font);
   white-space: nowrap;
   cursor: pointer;
 }
-.lb-fdock button[hidden] { display: none; }
-.lb-fdock button:hover { background: var(--lb-hover); }
-.lb-fdock button:active { background: var(--lb-press); }
-.lb-fdock button:focus-visible { outline: none; box-shadow: var(--lb-ring); }
-.lb-fdock button.lb-on { background: var(--lb-ink); color: var(--lb-card); }
-.lb-fdock button.lb-on kbd { color: inherit; opacity: 0.65; }
-.lb-fdock kbd {
-  font: 500 10px/1 var(--lb-font);
-  color: var(--lb-faint);
-  letter-spacing: 0.02em;
+.lb-side-tool[hidden] { display: none; }
+
+@media print {
+  .lb-side { display: none !important; }
 }
-.lb-fdock kbd:empty { display: none; }
-.lb-fdock .lb-fdock-u { text-decoration: underline; text-underline-offset: 3px; }
-.lb-fdock .lb-fdock-e { font-weight: 700; }
-.lb-fdock .lb-fdock-h span { background: #fff176; color: #2f2e2b; padding: 0 2px; border-radius: 2px; }
-.lb-fdock button[aria-pressed='true'] { background: var(--lb-press); }
-.lb-fdock-sep {
-  width: 1px;
-  margin: 8px 3px;
-  background: var(--lb-hairline);
+
+/* Recover drafts, as a section of the sidebar card. */
+.pmd-recovery-sidebar.pmd-recovery-inline {
+  position: static;
+  width: auto;
+  max-height: 40%;
+  flex: 0 1 auto;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--lb-hairline);
+  box-shadow: none;
+  z-index: auto;
+  min-height: 0;
 }
-/* Room under the last line so the dock never sits on the text. */
-html:not(.pmd-home-active) body:not(.pmd-multi-doc) #editor .ProseMirror { padding-bottom: 120px; }
+.pmd-recovery-inline .pmd-recovery-sidebar-header { padding: 8px 10px 2px 14px; border: 0; }
+.pmd-recovery-inline .pmd-recovery-sidebar-header h2 { font: 600 11px/1 var(--lb-font); color: var(--lb-muted); letter-spacing: 0.02em; }
+.pmd-recovery-inline .pmd-recovery-sidebar-intro,
+.pmd-recovery-inline .pmd-recovery-sidebar-footer { display: none; }
+.pmd-recovery-inline .pmd-recovery-sidebar-list { padding: 4px 10px 8px; gap: 4px; }
+.pmd-recovery-inline .pmd-recovery-sidebar-row { padding: 6px 8px; border-radius: 8px; background: var(--lb-hover); border-color: transparent; }
+.pmd-recovery-inline .pmd-recovery-sidebar-row-name { font-size: 12.5px; }
+.pmd-recovery-inline .pmd-recovery-sidebar-row-actions { margin-top: 4px; gap: 4px; }
+.pmd-recovery-inline .pmd-recovery-sidebar-row-btn { padding: 3px 0; font-size: 11.5px; border-radius: 6px; }
+.pmd-recovery-inline .pmd-recovery-sidebar-header h2 { cursor: pointer; font-size: 12px; font-weight: 500; }
+.pmd-recovery-inline .pmd-recovery-sidebar-header h2:hover { color: var(--lb-ink); }
+.pmd-recovery-collapsed .pmd-recovery-sidebar-list { display: none; }
+.pmd-recovery-collapsed .pmd-recovery-sidebar-header { padding-bottom: 8px; }
+
+/* Calmer card: no section labels, F-keys as quiet text instead of keycaps. */
+.lb-fdock .lb-side-label { display: none; }
+.lb-fdock { padding-top: 4px; }
+.lb-fdock .lb-keys + .lb-side-label + .lb-keys { margin-top: 6px; }
+.lb-fdock kbd,
+:root[data-theme="dark"] .lb-fdock kbd,
+:root .lb-fdock button.lb-on kbd { background: none; box-shadow: none; padding: 0; color: inherit; opacity: 0.45; }

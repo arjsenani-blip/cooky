@@ -28,12 +28,12 @@ import {
   ipcMain,
   screen,
   shell,
-  systemPreferences,
   utilityProcess,
   session,
   nativeImage,
 } from 'electron';
 import { cpSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { autoUpdater } from 'electron-updater';
 import { bundlePathFromExe, launchSwapHelper, macBundleSelfUpdatable } from './mac-swap-update.js';
 import { registerVoiceIpc } from './voice/ipc';
@@ -655,11 +655,22 @@ function bytesToBuffer(bytes: unknown): Buffer {
  *  its arm-then-paste flow because navigator.clipboard.readText
  *  needs a per-press permission grant under Chromium's web policy. */
 ipcMain.handle('host:clipboard-read-text', () => clipboard.readText());
-// macOS sends F1–F12 as brightness/volume keys unless "Use F1, F2, etc.
-// keys as standard function keys" is on; the dock shows fn hints then.
-ipcMain.handle('host:fkeys-are-media', () =>
-  process.platform === 'darwin' && !systemPreferences.getUserDefault('com.apple.keyboard.fnState', 'boolean'),
-);
+// F1–F12 are standard keys only while Margin is in front, so brightness
+// and volume keep working in every other app (native/fkeymode flips the
+// live HID mode at once, as per-app fn tools do). The dock never needs fn hints.
+function setStandardFKeys(on: boolean): void {
+  if (process.platform !== 'darwin') return;
+  const helper = app.isPackaged
+    ? path.join(process.resourcesPath, 'native', 'fkeymode')
+    : path.join(__dirname, '..', 'resources', 'native', 'fkeymode');
+  // Sync so the quit-time reset finishes before the process exits; it takes a few ms.
+  try { execFileSync(helper, [on ? '1' : '0'], { timeout: 2000 }); } catch { /* no helper: keys stay as macOS has them */ }
+}
+app.on('browser-window-focus', () => setStandardFKeys(true));
+// Blur fires before the next window's focus; only hand keys back once no Margin window has it.
+app.on('browser-window-blur', () => setTimeout(() => { if (!BrowserWindow.getFocusedWindow()) setStandardFKeys(false); }, 50));
+app.on('will-quit', () => setStandardFKeys(false));
+ipcMain.handle('host:fkeys-are-media', () => false);
 /** Editor context-menu Paste: both flavors in one read so the
  *  renderer can prefer rich html and fall back to plain text
  *  without a second IPC round trip racing the clipboard. */

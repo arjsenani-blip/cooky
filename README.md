@@ -1,14 +1,30 @@
-<p align="center"><img src="./margin-icon.png" alt="Margin" width="168" /></p>
-<h1 align="center">Margin</h1>
-<p align="center"><b>A Public Forum debate editor built on CardMirror: full NSDA cites from a link, evidence search, and case mode, in Verbatim .docx.</b></p>
 <p align="center">
-  <img src="https://img.shields.io/badge/TypeScript-strict-0B6B82?style=flat" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Electron-desktop-22D3EE?style=flat" alt="Electron" />
-  <img src="https://img.shields.io/badge/based%20on-CardMirror%201.15-60A5FA?style=flat" alt="Based on CardMirror 1.15" />
-  <img src="https://img.shields.io/badge/license-PolyForm%20NC-A78BFA?style=flat" alt="PolyForm Noncommercial" />
+  <img alt="Margin 1.5 for Mac. Cut cards faster. A debate editor for Verbatim .docx with cites from a link, evidence search and live co-editing." src="docs/marketing/hero.png">
 </p>
+
+<h1 align="center">Margin</h1>
+
+<p align="center">
+  A Public Forum debate editor built on CardMirror.<br>
+  Full NSDA cites from a link, evidence search, and free live co-editing, all in the same Verbatim .docx files your team already uses.
+</p>
+
+<p align="center">
+  <a href="https://github.com/arjsenani-blip/cooky/releases/latest"><img alt="Download Margin" src="https://img.shields.io/github/v/release/arjsenani-blip/cooky?label=Download&style=for-the-badge&color=f59e0b"></a>
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-universal-111?style=for-the-badge&logo=apple">
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-desktop-2B2E3A?style=for-the-badge&logo=electron&logoColor=9FEAF9">
+  <img alt="PolyForm Noncommercial" src="https://img.shields.io/badge/license-PolyForm%20NC-A78BFA?style=for-the-badge">
+</p>
+
+<p align="center">
+  <img alt="Verbatim .docx files. $0 live co-editing with no account. One link to a full NSDA cite. 4,124 automated tests, all passing." src="docs/marketing/stats.png">
+</p>
+
+<p align="center">
+  <img alt="Evidence search, read mode, dark mode, live co-editing, cite from a link and Verbatim F-keys" src="docs/marketing/features.png">
+</p>
+
 <p align="center"><a href="./MARGIN.md">Features</a> · <a href="./MARGIN.md#build">Build</a> · <a href="./LICENSE">License</a></p>
-<p align="center"><img src="docs/banner.jpg" alt="Margin" /></p>
 
 **Margin** is a debate editor for Public Forum, built on
 [CardMirror](https://github.com/ant981228/cardmirror) 1.15.0. It reads and
@@ -17,13 +33,13 @@ writes the same Verbatim `.docx` files and adds:
 - **Create PF Cite** — paste an article link; get the full NSDA cite
   (author, qualifications, date, title, publication, URL, date accessed),
   signed with your debate tag.
-- **Evidence Search** — search OpenCaselist in plain words and insert cards
-  as they were cut.
-- **Case mode** — every card outlined by its argument role (uniqueness, link,
-  internal link, impact), with missing pieces shown where they belong.
+- **Evidence Search** — search Logos and OpenCaselist in plain words and
+  insert cards as they were cut.
+- **Live co-editing** — share a code and edit the same file together, with
+  cursors and comments, end-to-end encrypted over a free relay.
 - **Verbatim-style Shrink**, one **Save** button that names new files and
   keeps them in Documents/Margin, a centered
-  page view, and an Arc-inspired interface with your own accent color.
+  page view, and a quiet, Notion-style interface with a bottom dock and your own accent color.
 
 See [MARGIN.md](./MARGIN.md) for the full feature list and build steps.
 

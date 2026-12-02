@@ -431,8 +431,6 @@ const lbCutBtn = document.getElementById('lb-cut-btn');
 const syncCutBtn = (): void => {
   const off = !isRibbonCommandAvailable('openCardCutter');
   if (lbCutBtn) lbCutBtn.hidden = off;
-  const dockCut = document.getElementById('lb-dock-cut');
-  if (dockCut) dockCut.hidden = off;
 };
 syncCutBtn();
 settings.subscribe(syncCutBtn);
@@ -460,7 +458,7 @@ if (fdock) {
       let kbd = b.querySelector('kbd');
       if (!kbd) b.append((kbd = document.createElement('kbd')));
       kbd.textContent = shown;
-      b.title = `${b.firstChild?.textContent ?? ''}${shown ? ` (${shown})` : ''}`;
+      b.title = `${b.getAttribute('aria-label') ?? b.firstChild?.textContent ?? ''}${shown ? ` (${shown})` : ''}`;
     }
   };
   labelKeys();
@@ -474,6 +472,8 @@ if (fdock) {
       showToast('Your Mac sends F1–F12 to brightness and volume. Hold fn with F4–F12, or turn on “Use F1, F2, etc. keys as standard function keys” in Keyboard settings.');
     }
   });
+  // The card's gear opens the same Settings as the (hidden) toolbar's.
+  document.getElementById('lb-side-settings')?.addEventListener('click', () => document.getElementById('settings-btn')?.click());
   const more = document.getElementById('lb-fdock-more')!;
   more.addEventListener('mousedown', (e) => e.preventDefault());
   more.addEventListener('click', () => {
@@ -5500,7 +5500,11 @@ export function setAutosaveStateResolver(resolver: () => boolean): void {
 }
 
 function refreshReadModeBtn(): void {
-  readModeBtn.classList.toggle('pmd-active', readModeStateForActive());
+  const on = readModeStateForActive();
+  readModeBtn.classList.toggle('pmd-active', on);
+  const side = document.getElementById('lb-read-btn');
+  side?.classList.toggle('pmd-active', on);
+  side?.setAttribute('aria-pressed', String(on));
 }
 
 const navPanel = new NavigationPanel(navEl);
@@ -8231,6 +8235,8 @@ function updateWindowTitle(): void {
     chip.setAttribute('title', focused.filename ?? '');
     chip.toggleAttribute('hidden', !focused.filename);
   }
+  const sideTitle = document.getElementById('lb-side-title');
+  if (sideTitle) sideTitle.textContent = focused.filename?.replace(/\.(docx|cmir)$/i, '') || 'Untitled';
   // The cloud badge follows the active document (one per window).
   ensureDiskBadge();
   refreshDiskBadge();

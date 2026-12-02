@@ -63,19 +63,16 @@ export function defaultReadTimeSec(): number | null {
   return best;
 }
 
-/** Opened from the ribbon's Cut button: drop the panel down from it as
- *  a popover instead of the bottom-left corner. */
+/** Opened from a Cut button: pop the panel out from it instead of the
+ *  bottom-left corner (upward when the button sits low in the window). */
 function anchorUnderCutButton(panel: HTMLElement): void {
-  // The dock's Cut opens the panel upward; the toolbar's drops it down.
-  const btn = [document.getElementById('lb-dock-cut'), document.getElementById('lb-cut-btn')].find(
-    (b) => b && !b.hidden && b.getBoundingClientRect().width > 0,
-  );
-  if (!btn) return;
+  const btn = document.getElementById('lb-cut-btn');
+  if (!btn || btn.hidden || !btn.getBoundingClientRect().width) return;
   const r = btn.getBoundingClientRect();
   panel.classList.add('pmd-cardcutter-popover');
   const left = Math.max(8, Math.min(r.left, window.innerWidth - panel.offsetWidth - 8));
   panel.style.left = `${left}px`;
-  if (btn.id === 'lb-dock-cut') {
+  if (r.top > window.innerHeight / 2) {
     panel.style.top = 'auto';
     panel.style.bottom = `${window.innerHeight - r.top + 8}px`;
   } else panel.style.top = `${r.bottom + 6}px`;

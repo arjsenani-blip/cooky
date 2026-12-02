@@ -347,7 +347,9 @@ export function setupDock(viewGetter: () => EditorView | null): void {
   const themeBtn = document.getElementById('lb-theme-btn');
   const isDark = () => document.documentElement.dataset['theme'] === 'dark';
   const syncThemeBtn = () => {
-    if (themeBtn) themeBtn.textContent = isDark() ? '☀︎ Light' : '☾ Dark';
+    if (!themeBtn) return;
+    themeBtn.textContent = isDark() ? '☀︎' : '☾';
+    themeBtn.setAttribute('aria-label', isDark() ? 'Light mode' : 'Dark mode');
   };
   themeBtn?.addEventListener('mousedown', (e) => e.preventDefault());
   themeBtn?.addEventListener('click', () => {

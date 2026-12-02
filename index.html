@@ -46,7 +46,7 @@
         <div class="lb-orb"></div>
         <div class="lb-intro-word"><span style="--i:0">M</span><span style="--i:1">a</span><span style="--i:2">r</span><span style="--i:3">g</span><span style="--i:4">i</span><span style="--i:5">n</span></div>
         <div class="lb-intro-sub">Cut cards · Write cites · Find evidence</div>
-        <div class="lb-intro-by">by shrey and arjun</div>
+        <div class="lb-intro-by">by arjun</div>
       </div>
     </div>
     <header id="ribbon">
@@ -237,25 +237,6 @@
           <button id="reader-view-btn" class="ribbon-doc-ops-btn" type="button"
                   title="Reading view" aria-label="Reading view"><span class="pmd-icon pmd-icon-book" aria-hidden="true"></span></button>
         </div>
-        <!-- Margin: the everyday additions, labeled so they're
-             findable without the shortcuts. -->
-        <div id="lb-ops-panel" class="lb-ribbon-group" role="group" aria-label="Margin">
-          <button class="lb-ribbon-btn" type="button" data-lb-command="pfCreateCite"
-                  title="Create PF Cite — paste an article link (⌘⌥X)">PF Cite</button>
-          <button class="lb-ribbon-btn" type="button" data-lb-command="openEvidenceSearch"
-                  title="Evidence Search on OpenCaselist (⌘⌥⇧E)">Evidence</button>
-          <button id="lb-save-btn" class="lb-ribbon-btn" type="button" data-lb-command="save"
-                  title="Save (⌘S) — a new document asks for a name, then saves a .docx into Documents/Margin">Save</button>
-          <button id="lb-gdocs-btn" class="lb-ribbon-btn" type="button" data-lb-command="saveToGoogleDocs"
-                  title="Save a copy to Google Docs (through Google Drive)">Google Docs</button>
-          <button class="lb-ribbon-btn" type="button" data-lb-command="shrink"
-                  title="Shrink the card's plain text — select a whole card to shrink only unhighlighted, unformatted text (⌘8)">Shrink</button>
-          <button id="lb-cut-btn" class="lb-ribbon-btn" type="button" data-lb-command="openCardCutter"
-                  aria-haspopup="dialog" hidden
-                  title="Cut the card at the cursor — pick a read length, then Cut (⌘↩)">Cut card <span aria-hidden="true">▾</span></button>
-          <button id="lb-theme-btn" class="lb-ribbon-btn" type="button"
-                  title="Switch between light and dark mode">Dark</button>
-        </div>
         <div id="comments-ops-panel" class="ribbon-doc-ops-panel ribbon-doc-ops-panel-3col" role="group" aria-label="Comments">
           <!-- 2-row × 3-col grid (row-major):
                   comments-toggle    add-comment       add-note
@@ -330,24 +311,63 @@
         </div>
       </div>
     </header>
-    <!-- The dock: the everyday card formatting, one press each, with its
-         key. ⋯ shows the full toolbar. Labels and keys filled by index.ts. -->
-    <nav id="lb-fdock" class="lb-fdock" aria-label="Card formatting">
-      <button type="button" data-lb-command="setPocket" data-node="pocket">Pocket</button>
-      <button type="button" data-lb-command="setHat" data-node="hat">Hat</button>
-      <button type="button" data-lb-command="setBlock" data-node="block">Block</button>
-      <button type="button" data-lb-command="setTag" data-node="tag">Tag</button>
-      <button type="button" data-lb-command="applyCite">Cite</button>
-      <span class="lb-fdock-sep" aria-hidden="true"></span>
-      <button type="button" data-lb-command="applyUnderline" class="lb-fdock-u">Underline</button>
-      <button type="button" data-lb-command="applyEmphasis" class="lb-fdock-e">Emphasis</button>
-      <button type="button" data-lb-command="applyHighlight" class="lb-fdock-h"><span>Highlight</span></button>
-      <button type="button" data-lb-command="clearToNormal">Clear</button>
-      <span class="lb-fdock-sep" aria-hidden="true"></span>
-      <button id="lb-dock-cut" type="button" data-lb-command="openCardCutter" aria-haspopup="dialog">Cut</button>
-      <button id="lb-fdock-more" type="button" aria-pressed="false" title="Show the full toolbar">⋯<kbd>More</kbd></button>
-    </nav>
-    <div id="nav-panel"></div>
+    <!-- The sidebar card: the doc's name and save actions, the F-key
+         styles (labels and keys filled by index.ts), the outline (the nav
+         pane, built into #nav-panel), then the tools and word count. -->
+    <aside id="lb-side" class="lb-side" aria-label="Document">
+      <div class="lb-side-head">
+        <div id="lb-side-title" class="lb-side-title">Untitled</div>
+        <button id="lb-save-btn" class="lb-side-icon" type="button" data-lb-command="save"
+                aria-label="Save" title="Save (⌘S) — a new document asks for a name, then saves a .docx into Documents/Margin"><span class="pmd-icon pmd-icon-save" aria-hidden="true"></span></button>
+        <button id="lb-read-btn" class="lb-side-icon" type="button" data-lb-command="toggleReadMode"
+                aria-label="Read mode" title="Read mode — show only what you'll read (the speech-doc view)"><span class="pmd-icon pmd-icon-read-mode" aria-hidden="true"></span></button>
+        <button id="lb-gdocs-btn" class="lb-side-icon lb-side-text" type="button" data-lb-command="saveToGoogleDocs"
+                title="Save a copy to Google Docs (through Google Drive)">Docs</button>
+      </div>
+      <nav id="lb-fdock" class="lb-fdock" aria-label="Card formatting">
+        <div class="lb-side-label">Structure</div>
+        <div class="lb-keys lb-keys-4">
+          <button type="button" data-lb-command="setPocket" data-node="pocket">Pocket</button>
+          <button type="button" data-lb-command="setHat" data-node="hat">Hat</button>
+          <button type="button" data-lb-command="setBlock" data-node="block">Block</button>
+          <button type="button" data-lb-command="setTag" data-node="tag">Tag</button>
+        </div>
+        <div class="lb-side-label">Marks</div>
+        <div class="lb-keys lb-keys-5">
+          <button type="button" data-lb-command="applyCite" class="lb-k-cite" aria-label="Cite"><span>Cite</span></button>
+          <button type="button" data-lb-command="applyUnderline" class="lb-k-u" aria-label="Underline"><span>U</span></button>
+          <button type="button" data-lb-command="applyEmphasis" class="lb-k-e" aria-label="Emphasis"><span>E</span></button>
+          <button type="button" data-lb-command="applyHighlight" class="lb-k-h" aria-label="Highlight"><span>ab</span></button>
+          <button type="button" data-lb-command="clearToNormal" class="lb-k-clear" aria-label="Clear"><span>⌫</span></button>
+        </div>
+      </nav>
+      <div id="nav-panel"></div>
+      <div class="lb-side-foot">
+        <div class="lb-side-count">
+          <button id="word-count-btn" class="status-bar-btn" type="button"
+                  title="Word Count Selection" aria-label="Word count selection summary">Σ</button>
+          <div id="word-count-display" class="status-segment" title="Read-aloud word count and read time">
+            <span id="word-count-text">—</span>
+          </div>
+        </div>
+        <div class="lb-side-tools">
+          <button class="lb-side-tool" type="button" data-lb-command="openEvidenceSearch"
+                  title="Evidence Search on OpenCaselist (⌘⌥⇧E)">Evidence</button>
+          <button class="lb-side-tool" type="button" data-lb-command="pfCreateCite"
+                  title="Create PF Cite — paste an article link (⌘⌥X)">PF Cite</button>
+          <button class="lb-side-tool" type="button" data-lb-command="shrink"
+                  title="Shrink the card's plain text — select a whole card to shrink only unhighlighted, unformatted text (⌘8)">Shrink</button>
+          <button id="lb-cut-btn" class="lb-side-tool" type="button" data-lb-command="openCardCutter"
+                  aria-haspopup="dialog" hidden
+                  title="Cut the card at the cursor — pick a read length, then Cut (⌘↩)">Cut</button>
+          <span class="lb-side-spacer"></span>
+          <button id="lb-theme-btn" class="lb-side-icon" type="button"
+                  title="Switch between light and dark mode">☾</button>
+          <button id="lb-side-settings" class="lb-side-icon" type="button" title="Settings" aria-label="Settings"><span class="pmd-icon pmd-icon-settings" aria-hidden="true"></span></button>
+          <button id="lb-fdock-more" class="lb-side-icon" type="button" aria-pressed="false" title="Show the full toolbar" aria-label="Show the full toolbar">⋯</button>
+        </div>
+      </div>
+    </aside>
     <div id="speech-doc-banner" hidden>
       <span class="pmd-speech-doc-banner-icon pmd-icon pmd-icon-mic" aria-hidden="true"></span>
       <span class="pmd-speech-doc-banner-label">Speech document</span>
@@ -379,11 +399,6 @@
     <button id="nav-pane-pull-tab" type="button"
             title="Show navigation pane" aria-label="Show navigation pane"><span class="pmd-icon pmd-icon-chevron-right" aria-hidden="true"></span></button>
     <div id="status-bar">
-      <button id="word-count-btn" class="status-bar-btn" type="button"
-              title="Word Count Selection" aria-label="Word count selection summary">Σ</button>
-      <div id="word-count-display" class="status-segment" title="Read-aloud word count and read time">
-        <span id="word-count-text">—</span>
-      </div>
       <!-- Cursor-position color readout. Visible only when at
            least one of the highlight / shading display overrides
            is on; reports the ACTUAL stored colors at the cursor

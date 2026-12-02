@@ -59,6 +59,8 @@ class RecoverySidebar {
   /** Live list of remaining entries. Mutated by Discard. */
   private entries: JournalEntry[];
   private settled = false;
+  /** Inline (sidebar) mode starts folded to one line. */
+  private collapsed = true;
 
   constructor(
     initialEntries: JournalEntry[],
@@ -69,8 +71,15 @@ class RecoverySidebar {
 
     this.root = document.createElement('aside');
     this.root.className = 'pmd-recovery-sidebar';
-    document.body.appendChild(this.root);
-    document.body.classList.add('pmd-recovery-active');
+    // Margin: drafts live as a section of the sidebar card, above the outline.
+    const side = document.getElementById('lb-side');
+    if (side) {
+      this.root.classList.add('pmd-recovery-inline');
+      side.insertBefore(this.root, document.getElementById('nav-panel'));
+    } else {
+      document.body.appendChild(this.root);
+      document.body.classList.add('pmd-recovery-active');
+    }
 
     document.addEventListener('keydown', this.handleKey);
 
@@ -98,12 +107,24 @@ class RecoverySidebar {
     header.className = 'pmd-recovery-sidebar-header';
     const title = document.createElement('h2');
     title.textContent = 'Recover drafts';
+    const inline = this.root.classList.contains('pmd-recovery-inline');
+    if (inline) {
+      const n = this.entries.length;
+      title.textContent = `${this.collapsed ? '›' : '⌄'}  ${n} unsaved draft${n === 1 ? '' : 's'}`;
+      title.setAttribute('role', 'button');
+      title.tabIndex = 0;
+      title.setAttribute('aria-expanded', String(!this.collapsed));
+      const toggle = () => { this.collapsed = !this.collapsed; this.render(); };
+      title.addEventListener('click', toggle);
+      title.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      this.root.classList.toggle('pmd-recovery-collapsed', this.collapsed);
+    }
     header.appendChild(title);
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'pmd-recovery-sidebar-close';
     setIcon(closeBtn, 'close');
-    closeBtn.title = 'Close — drafts left here will reappear next time you launch CardMirror';
+    closeBtn.title = 'Close — drafts left here will reappear next time you launch Margin';
     closeBtn.addEventListener('click', () => this.close());
     header.appendChild(closeBtn);
     this.root.appendChild(header);

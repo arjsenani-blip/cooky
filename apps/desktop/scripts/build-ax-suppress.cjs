@@ -50,3 +50,20 @@ try {
   console.error(`build-ax-suppress: clang failed — ${err.message}`);
   process.exit(1);
 }
+
+// Also: the F-key mode helper (native/fkeymode.c), which main runs to make
+// F1–F12 standard keys only while Margin is in front.
+const fkSrc = path.join(root, 'native', 'fkeymode.c');
+const fkOut = path.join(outDir, 'fkeymode');
+try {
+  execFileSync('clang', [
+    '-arch', 'arm64', '-arch', 'x86_64', '-O2', '-mmacosx-version-min=11.0',
+    '-Wall', '-Wno-deprecated-declarations',
+    '-framework', 'IOKit', '-framework', 'CoreFoundation',
+    '-o', fkOut, fkSrc,
+  ], { stdio: 'inherit' });
+  console.log(`build-ax-suppress: wrote ${path.relative(root, fkOut)}`);
+} catch (err) {
+  console.error(`build-ax-suppress: clang failed for fkeymode — ${err.message}`);
+  process.exit(1);
+}
