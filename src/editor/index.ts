@@ -472,6 +472,17 @@ if (fdock) {
       showToast('Your Mac sends F1–F12 to brightness and volume. Hold fn with F4–F12, or turn on “Use F1, F2, etc. keys as standard function keys” in Keyboard settings.');
     }
   });
+  // Recognize a Keychron (checked on each focus, since it can join any time) and say so once a session.
+  const kApi = fApi as { keychronConnected?: () => Promise<boolean> } | undefined;
+  let keychronSeen = false;
+  const checkKeychron = (): void => {
+    void kApi?.keychronConnected?.().then((on) => {
+      if (on && !keychronSeen) showToast('Keychron connected. Its F1–F12 row works as Margin’s style keys while Margin is in front.');
+      keychronSeen = on;
+    });
+  };
+  checkKeychron();
+  window.addEventListener('focus', checkKeychron);
   // The card's gear opens the same Settings as the (hidden) toolbar's.
   document.getElementById('lb-side-settings')?.addEventListener('click', () => document.getElementById('settings-btn')?.click());
   const more = document.getElementById('lb-fdock-more')!;

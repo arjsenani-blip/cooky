@@ -665,12 +665,32 @@ function setStandardFKeys(on: boolean): void {
     : path.join(__dirname, '..', 'resources', 'native', 'fkeymode');
   // Sync so the quit-time reset finishes before the process exits; it takes a few ms.
   try { execFileSync(helper, [on ? '1' : '0'], { timeout: 2000 }); } catch { /* no helper: keys stay as macOS has them */ }
+  setKeychronFKeys(on);
+}
+// A Keychron in Mac mode sends media usages from its top row (its own firmware owns fn,
+// so the Apple F-key mode above never reaches it); remap just those back to F1–F12.
+// shortcut: Keychron's default Mac layer only, and blur clears any UserKeyMapping the user set on it themselves.
+const KEYCHRON = '{"VendorID":0x3434}';
+const KEYCHRON_TOP_ROW: Array<[usage: number, fKey: number]> = [
+  [0x70, 1], [0x6f, 2], [0x29f, 3], [0x2a0, 4], [0xb6, 7], [0xcd, 8], [0xb5, 9], [0xe2, 10], [0xea, 11], [0xe9, 12],
+];
+function setKeychronFKeys(on: boolean): void {
+  const map = on
+    ? KEYCHRON_TOP_ROW.map(([u, f]) => `{"HIDKeyboardModifierMappingSrc":${0xc00000000 + u},"HIDKeyboardModifierMappingDst":${0x700000039 + f}}`)
+    : [];
+  try { execFileSync('/usr/bin/hidutil', ['property', '--matching', KEYCHRON, '--set', `{"UserKeyMapping":[${map.join(',')}]}`], { timeout: 2000 }); } catch { /* no Keychron or no hidutil */ }
+}
+function keychronConnected(): boolean {
+  if (process.platform !== 'darwin') return false;
+  try { return execFileSync('/usr/bin/hidutil', ['list', '--matching', KEYCHRON], { encoding: 'utf8', timeout: 2000 }).includes('0x3434'); } catch { return false; }
 }
 app.on('browser-window-focus', () => setStandardFKeys(true));
 // Blur fires before the next window's focus; only hand keys back once no Margin window has it.
 app.on('browser-window-blur', () => setTimeout(() => { if (!BrowserWindow.getFocusedWindow()) setStandardFKeys(false); }, 50));
 app.on('will-quit', () => setStandardFKeys(false));
 ipcMain.handle('host:fkeys-are-media', () => false);
+// A Keychron that joins while Margin is already in front gets its top row on the next check.
+ipcMain.handle('host:keychron', () => { const on = keychronConnected(); if (on && BrowserWindow.getFocusedWindow()) setKeychronFKeys(true); return on; });
 /** Editor context-menu Paste: both flavors in one read so the
  *  renderer can prefer rich html and fall back to plain text
  *  without a second IPC round trip racing the clipboard. */

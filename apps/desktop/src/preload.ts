@@ -338,6 +338,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   /** True on a Mac whose F-keys act as media keys (fn needed for F4…F12). */
   fKeysAreMedia: () => ipcRenderer.invoke('host:fkeys-are-media') as Promise<boolean>,
+  /** True while a Keychron keyboard is connected (its top row is remapped to F1–F12 in Margin). */
+  keychronConnected: () => ipcRenderer.invoke('host:keychron') as Promise<boolean>,
 
   /** Copy into Google Drive for desktop's My Drive/Margin; null without Drive. */
   saveToGoogleDrive: (filename: string, bytes: Uint8Array) =>
