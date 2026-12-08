@@ -1,0 +1,58 @@
+# Installs a released Margin-Setup.exe on a clean Windows machine, launches it,
+# and uploads its log, a screenshot and the window list, so a broken Windows build
+# shows up without needing a Windows PC.
+name: Windows smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to test
+        required: true
+        default: margin-v1.5.1
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - name: Download installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern "Margin-Setup.exe" --dir dl
+
+      - name: Install silently
+        shell: pwsh
+        run: |
+          Start-Process -FilePath dl\Margin-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter margin.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2 | Select-Object FullName; throw 'margin.exe not installed' }
+          "EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "installed: $($exe.FullName)"
+
+      - name: Launch and observe
+        shell: pwsh
+        env:
+          ELECTRON_ENABLE_LOGGING: '1'
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          $p = Start-Process -FilePath $env:EXE -ArgumentList '--enable-logging','--v=0','--remote-debugging-port=9222' -PassThru -RedirectStandardError out\stderr.log -RedirectStandardOutput out\stdout.log
+          Start-Sleep -Seconds 30
+          $alive = -not $p.HasExited
+          "alive after 30s: $alive" | Tee-Object out\status.txt
+          if (-not $alive) { "exit code: $($p.ExitCode)" | Tee-Object out\status.txt -Append }
+          try { (Invoke-WebRequest http://127.0.0.1:9222/json -UseBasicParsing).Content | Tee-Object out\targets.json } catch { "no debug targets: $_" | Tee-Object out\status.txt -Append }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\out\screen.png")
+          Copy-Item "$env:APPDATA\Margin\*.log" out -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:APPDATA" -Directory | Select-Object Name | Out-File out\appdata.txt
+          if ($alive) { Stop-Process -Id $p.Id }
+          Get-Content out\stderr.log -Tail 80
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-smoke
+          path: out
