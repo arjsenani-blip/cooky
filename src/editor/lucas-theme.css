@@ -1060,8 +1060,11 @@ html body:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app { left: var(--lb-left-ch
 }
 .lb-side-count .status-bar-btn:hover { background: var(--lb-hover); color: var(--lb-ink); }
 .lb-side-count .status-segment { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0; }
-.lb-side-tools { display: flex; align-items: center; gap: 1px; }
-.lb-side-spacer { flex: 1; }
+/* Wraps when the tools outgrow the card; the icons stay right-aligned. */
+.lb-side-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.lb-side-spacer { display: none; }
+#lb-theme-btn { margin-left: auto; }
+.lb-side-tools .lb-side-icon { min-width: 24px; padding: 0 4px; }
 .lb-side-tool {
   height: 28px;
   padding: 0 4px;
@@ -1113,3 +1116,94 @@ html body:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app { left: var(--lb-left-ch
 .lb-fdock kbd,
 :root[data-theme="dark"] .lb-fdock kbd,
 :root .lb-fdock button.lb-on kbd { background: none; box-shadow: none; padding: 0; color: inherit; opacity: 0.45; }
+
+/* ── Liquid glass: frosted chrome over an accent-tinted frame (A), capsule dock (B) ── */
+:root {
+  --lb-glass: rgba(255, 255, 255, 0.58);
+  --lb-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  --lb-glass-blur: blur(22px) saturate(170%);
+}
+:root[data-theme="dark"] {
+  --lb-glass: rgba(42, 42, 46, 0.58);
+  --lb-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+html, body {
+  background:
+    radial-gradient(60vw 60vh at 0% 0%, rgba(var(--lb-accent-rgb), 0.16), transparent 70%),
+    radial-gradient(50vw 50vh at 100% 100%, rgba(var(--lb-accent-rgb), 0.1), transparent 70%),
+    var(--lb-frame);
+  background-attachment: fixed;
+}
+.lb-side,
+:root[data-theme="dark"] .lb-side,
+.lb-capsule,
+.lb-accent-pop,
+.pmd-toast,
+:is(.pmd-menu, .pmd-context-menu, .pmd-popover, .pmd-command-bar, .pmd-nav-context-menu) {
+  background: var(--lb-glass);
+  -webkit-backdrop-filter: var(--lb-glass-blur);
+  backdrop-filter: var(--lb-glass-blur);
+  box-shadow: var(--lb-glass-edge), var(--lb-shadow-float);
+}
+.pmd-toast { color: var(--lb-ink); }
+.lb-keys button, :root[data-theme="dark"] .lb-keys button { background: rgba(127, 127, 127, 0.1); }
+.lb-keys button:hover { background: rgba(127, 127, 127, 0.18); }
+.lb-keys button.lb-on,
+:root[data-theme="dark"] .lb-keys button.lb-on {
+  background: rgba(127, 127, 127, 0.1);
+  color: var(--lb-ink);
+  box-shadow: 0 6px 14px -4px rgba(var(--lb-accent-rgb), 0.75), 0 2px 4px -1px rgba(var(--lb-accent-rgb), 0.5);
+}
+
+.lb-accent-btn {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lb-accent-user);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 3px rgba(var(--lb-accent-rgb), 0.2);
+  cursor: pointer;
+}
+.lb-accent-btn:hover, .lb-accent-btn[aria-expanded='true'] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 4px rgba(var(--lb-accent-rgb), 0.35); }
+.lb-accent-pop {
+  position: fixed;
+  z-index: 1000;
+  width: 196px;
+  padding: 10px 12px 12px;
+  border-radius: var(--lb-r-lg);
+  background: color-mix(in srgb, var(--lb-card) 86%, transparent);
+}
+.lb-accent-pop .lb-swatches { margin: 0; }
+
+.lb-capsule {
+  position: fixed;
+  z-index: 25;
+  bottom: calc(var(--lb-gap) + 10px);
+  left: calc((var(--lb-left-chrome) + 100vw - var(--lb-right-chrome)) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  font-family: var(--lb-font);
+}
+.lb-capsule button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lb-ink);
+  font: 500 12.5px/1 var(--lb-font);
+  cursor: pointer;
+}
+.lb-capsule button:hover { background: rgba(255, 255, 255, 0.5); box-shadow: inset 0 1px 0 #fff; }
+:root[data-theme="dark"] .lb-capsule button:hover { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+html.pmd-home-active .lb-capsule,
+body.pmd-multi-doc .lb-capsule,
+body.pmd-mobile .lb-capsule { display: none; }
+@media (prefers-reduced-transparency: reduce) {
+  .lb-side, .lb-capsule, .lb-accent-pop, .pmd-toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--lb-card); }
+}

@@ -112,3 +112,44 @@ export function setupAccent(): void {
     }
   });
 }
+
+/** Preset swatches plus a custom color well; `onPick` gets each normalized hex. */
+export function buildAccentSwatches(initial: string, onPick: (hex: string) => void): HTMLElement {
+  const swatches = document.createElement('div');
+  swatches.className = 'lb-swatches';
+  swatches.setAttribute('role', 'radiogroup');
+  swatches.setAttribute('aria-label', 'Accent color');
+  const btns: HTMLButtonElement[] = [];
+  const custom = document.createElement('input');
+  custom.className = 'lb-swatch lb-swatch-custom';
+  custom.type = 'color';
+  custom.title = 'Any color';
+  custom.setAttribute('aria-label', 'Custom accent color');
+  let current = normalizeHex(initial) ?? DEFAULT_ACCENT;
+  const mark = () => {
+    custom.value = current;
+    for (const b of btns) b.setAttribute('aria-checked', String(b.dataset['hex'] === current));
+  };
+  const pick = (hex: string) => {
+    current = normalizeHex(hex) ?? current;
+    mark();
+    onPick(current);
+  };
+  for (const p of ACCENT_PRESETS) {
+    const b = document.createElement('button');
+    b.className = 'lb-swatch';
+    b.type = 'button';
+    b.dataset['hex'] = p.hex;
+    b.style.setProperty('--sw', p.hex);
+    b.title = p.name;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', p.name);
+    b.addEventListener('click', () => pick(p.hex));
+    btns.push(b);
+    swatches.append(b);
+  }
+  custom.addEventListener('input', () => pick(custom.value));
+  swatches.append(custom);
+  mark();
+  return swatches;
+}

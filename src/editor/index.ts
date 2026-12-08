@@ -186,7 +186,7 @@ import { openEvidenceSearch, setupDock } from './lb-dock.js';
 import '@fontsource-variable/inter';
 import { playStartupSplash } from './splash.js';
 import { greeting, maybeShowWelcome } from './welcome.js';
-import { setupAccent } from './accent.js';
+import { buildAccentSwatches, setupAccent } from './accent.js';
 import { runReformatAllCites } from './ai/reformat-all-cites.js';
 import { runTranslate } from './translate.js';
 import { runRepairText } from './ai/repair-text.js';
@@ -423,6 +423,40 @@ wireWebEditionHeaderButtons();
 wireStatusNotices();
 // Accent color drives the theme's custom properties.
 setupAccent();
+// Sidebar's top-left accent dot: opens the swatches; a pick saves at once.
+const accentBtn = document.getElementById('lb-accent-btn');
+if (accentBtn) {
+  let pop: HTMLElement | null = null;
+  const close = (): void => {
+    pop?.remove();
+    pop = null;
+    accentBtn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', onOutside, true);
+    document.removeEventListener('keydown', onKey, true);
+  };
+  const onOutside = (e: Event): void => {
+    if (!pop?.contains(e.target as Node) && e.target !== accentBtn) close();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); accentBtn.focus(); }
+  };
+  accentBtn.addEventListener('click', () => {
+    if (pop) return close();
+    pop = document.createElement('div');
+    pop.className = 'lb-accent-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Accent color');
+    pop.append(buildAccentSwatches(settings.get('accentColor'), (hex) => settings.set('accentColor', hex)));
+    const r = accentBtn.getBoundingClientRect();
+    pop.style.left = `${r.left}px`;
+    pop.style.top = `${r.bottom + 8}px`;
+    document.body.append(pop);
+    accentBtn.setAttribute('aria-expanded', 'true');
+    pop.querySelector<HTMLElement>('[aria-checked="true"], .lb-swatch')?.focus();
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('keydown', onKey, true);
+  });
+}
 // Startup intro, then (first launch) the welcome card.
 void playStartupSplash().then(maybeShowWelcome);
 // Margin right dock: argument map + evidence search.

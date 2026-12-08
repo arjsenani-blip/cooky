@@ -314,8 +314,17 @@
     <!-- The sidebar card: the doc's name and save actions, the F-key
          styles (labels and keys filled by index.ts), the outline (the nav
          pane, built into #nav-panel), then the tools and word count. -->
+    <!-- Floating capsule dock, bottom center of the page. -->
+    <nav id="lb-capsule" class="lb-capsule" aria-label="Quick actions">
+      <button type="button" data-lb-command="goHome" title="Home">Home</button>
+      <button type="button" data-lb-command="openFind" title="Find (⌘F)">Find</button>
+      <button type="button" data-lb-command="openQuickCardSearch" title="Search your cards">Cards</button>
+      <button type="button" data-lb-command="collabStartSession" title="Start a live co-editing session and copy its code">Share</button>
+    </nav>
     <aside id="lb-side" class="lb-side" aria-label="Document">
       <div class="lb-side-head">
+        <button id="lb-accent-btn" class="lb-accent-btn" type="button" aria-haspopup="dialog" aria-expanded="false"
+                title="Accent color" aria-label="Accent color"></button>
         <div id="lb-side-title" class="lb-side-title">Untitled</div>
         <button id="lb-save-btn" class="lb-side-icon" type="button" data-lb-command="save"
                 aria-label="Save" title="Save (⌘S) — a new document asks for a name, then saves a .docx into Documents/Margin"><span class="pmd-icon pmd-icon-save" aria-hidden="true"></span></button>

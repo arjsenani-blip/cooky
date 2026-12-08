@@ -6,7 +6,7 @@
  */
 
 import { settings } from './settings.js';
-import { ACCENT_PRESETS, applyAccent, normalizeHex } from './accent.js';
+import { applyAccent, buildAccentSwatches } from './accent.js';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -57,36 +57,12 @@ export function maybeShowWelcome(): void {
   // Accent: preset swatches plus any custom color, previewed live.
   let accent = settings.get('accentColor');
   const accentLabel = el('div', 'lb-welcome-label', 'Pick your color');
-  const swatches = el('div', 'lb-swatches');
-  swatches.setAttribute('role', 'radiogroup');
-  swatches.setAttribute('aria-label', 'Accent color');
-  const swatchBtns: HTMLButtonElement[] = [];
-  const custom = el('input', 'lb-swatch lb-swatch-custom');
-  custom.type = 'color';
-  custom.title = 'Any color';
-  custom.setAttribute('aria-label', 'Custom accent color');
-  const pick = (hex: string) => {
-    accent = normalizeHex(hex) ?? accent;
+  const swatches = buildAccentSwatches(accent, (hex) => {
+    accent = hex;
     applyAccent(accent);
-    custom.value = accent;
-    for (const b of swatchBtns) b.setAttribute('aria-checked', String(b.dataset['hex'] === accent));
-  };
-  for (const p of ACCENT_PRESETS) {
-    const b = el('button', 'lb-swatch');
-    b.type = 'button';
-    b.dataset['hex'] = p.hex;
-    b.style.setProperty('--sw', p.hex);
-    b.title = p.name;
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-label', p.name);
-    b.addEventListener('click', () => pick(p.hex));
-    swatchBtns.push(b);
-    swatches.append(b);
-  }
-  custom.addEventListener('input', () => pick(custom.value));
-  swatches.append(custom);
+  });
   accentLabel.append(swatches);
-  pick(accent);
+  applyAccent(accent);
 
   const actions = el('div', 'lb-welcome-actions');
   const skip = el('button', 'lb-link-btn', 'Skip for now');
