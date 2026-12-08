@@ -327,7 +327,7 @@
                 title="Accent color" aria-label="Accent color"></button>
         <div id="lb-side-title" class="lb-side-title">Untitled</div>
         <button id="lb-save-btn" class="lb-side-icon" type="button" data-lb-command="save"
-                aria-label="Save" title="Save (⌘S) — a new document asks for a name, then saves a .docx into Documents/Margin"><span class="pmd-icon pmd-icon-save" aria-hidden="true"></span></button>
+                aria-label="Save" title="Save (⌘S) — a new document asks for its name, format and folder"><span class="pmd-icon pmd-icon-save" aria-hidden="true"></span></button>
         <button id="lb-read-btn" class="lb-side-icon" type="button" data-lb-command="toggleReadMode"
                 aria-label="Read mode" title="Read mode — show only what you'll read (the speech-doc view)"><span class="pmd-icon pmd-icon-read-mode" aria-hidden="true"></span></button>
         <button id="lb-gdocs-btn" class="lb-side-icon lb-side-text" type="button" data-lb-command="saveToGoogleDocs"
@@ -350,6 +350,19 @@
           <button type="button" data-lb-command="clearToNormal" class="lb-k-clear" aria-label="Clear"><span>⌫</span></button>
         </div>
       </nav>
+      <div class="lb-tools" role="group" aria-label="Tools">
+        <button class="lb-side-tool" type="button" data-lb-command="openEvidenceSearch"
+                title="Evidence Search on OpenCaselist (⌘⌥⇧E)">Evidence</button>
+        <button class="lb-side-tool" type="button" data-lb-command="pfCreateCite"
+                title="Create PF Cite — paste an article link (⌘⌥X)">PF Cite</button>
+        <button class="lb-side-tool" type="button" data-lb-command="shrink"
+                title="Shrink the card's plain text — select a whole card to shrink only unhighlighted, unformatted text (⌘8)">Shrink</button>
+        <button class="lb-side-tool" type="button" data-lb-command="removeHyperlinks"
+                title="Remove hyperlinks — the selection, or the whole document when nothing is selected">Unlink</button>
+        <button id="lb-cut-btn" class="lb-side-tool" type="button" data-lb-command="openCardCutter"
+                aria-haspopup="dialog" hidden
+                title="Cut the card at the cursor — pick a read length, then Cut (⌘↩)">Cut</button>
+      </div>
       <div id="nav-panel"></div>
       <div class="lb-side-foot">
         <div class="lb-side-count">
@@ -360,17 +373,6 @@
           </div>
         </div>
         <div class="lb-side-tools">
-          <button class="lb-side-tool" type="button" data-lb-command="openEvidenceSearch"
-                  title="Evidence Search on OpenCaselist (⌘⌥⇧E)">Evidence</button>
-          <button class="lb-side-tool" type="button" data-lb-command="pfCreateCite"
-                  title="Create PF Cite — paste an article link (⌘⌥X)">PF Cite</button>
-          <button class="lb-side-tool" type="button" data-lb-command="shrink"
-                  title="Shrink the card's plain text — select a whole card to shrink only unhighlighted, unformatted text (⌘8)">Shrink</button>
-          <button class="lb-side-tool" type="button" data-lb-command="removeHyperlinks"
-                  title="Remove hyperlinks — the selection, or the whole document when nothing is selected">Unlink</button>
-          <button id="lb-cut-btn" class="lb-side-tool" type="button" data-lb-command="openCardCutter"
-                  aria-haspopup="dialog" hidden
-                  title="Cut the card at the cursor — pick a read length, then Cut (⌘↩)">Cut</button>
           <span class="lb-side-spacer"></span>
           <button id="lb-theme-btn" class="lb-side-icon" type="button"
                   title="Switch between light and dark mode">☾</button>

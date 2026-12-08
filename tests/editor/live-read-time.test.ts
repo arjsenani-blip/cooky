@@ -69,7 +69,13 @@ function textOfRange(state: EditorState, c: { from: number; to: number }): strin
   return state.doc.textBetween(c.from, c.to, ' ', ' ');
 }
 
+// These cover the detailed readout; the plain default has its own test below.
+beforeEach(() => {
+  settings.set('wordCountDetails', true);
+});
+
 afterEach(() => {
+  settings.set('wordCountDetails', false);
   settings.set('liveContainerReadTime', true);
   settings.set('liveDocWordCount', true);
   settings.set('liveRemainingReadTime', false);
@@ -353,6 +359,16 @@ describe('primaryReadSegment (the whole-document readout)', () => {
     expect(primaryReadSegment(counts(), { selection: false, selectionLabel: 'Selection' })).toMatch(/^Doc: \d/);
     settings.set('liveContainerReadTime', false);
     expect(primaryReadSegment(counts(), { selection: false, selectionLabel: 'Selection' })).toMatch(/^\d/);
+  });
+
+  it('with details off (the default) it is one plain number, and the other segments drop out', () => {
+    settings.set('wordCountDetails', false);
+    expect(primaryReadSegment(counts(), { selection: false, selectionLabel: 'Selection' })).toBe(`${totalWords(counts())} words`);
+    expect(primaryReadSegment(counts(), { selection: true, selectionLabel: 'Sel' })).toBe(`Sel: ${totalWords(counts())} words`);
+    const state = EditorState.create({ doc });
+    expect(liveContainerSegment(state)).toBeNull();
+    settings.set('liveRemainingReadTime', true);
+    expect(remainingReadSegment(state)).toBeNull();
   });
 
   it('turning the whole-doc readout off drops the segment entirely', () => {

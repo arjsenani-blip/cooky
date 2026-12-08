@@ -146,6 +146,10 @@ export function primaryReadSegment(
 ): string | null {
   if (!opts.selection && !settings.get('liveDocWordCount')) return null;
   const words = formatNumber(totalWords(counts));
+  // Default: one plain number. Reader times and the other readouts sit behind `wordCountDetails`.
+  if (!settings.get('wordCountDetails')) {
+    return opts.selection ? `${opts.selectionLabel}: ${words} words` : `${words} words`;
+  }
   const head = opts.selection
     ? `${opts.selectionLabel}: ${words}`
     : settings.get('liveContainerReadTime')
@@ -159,7 +163,7 @@ export function primaryReadSegment(
 }
 
 export function liveContainerSegment(state: EditorState): string | null {
-  if (!settings.get('liveContainerReadTime')) return null;
+  if (!settings.get('wordCountDetails') || !settings.get('liveContainerReadTime')) return null;
   const sel = state.selection;
   let label: string;
   let counts: ReadAloudCounts;
@@ -262,7 +266,7 @@ function countRemaining(doc: PMNode, pos: number): ReadAloudCounts {
  *  Ben: 5:44"), or null when the feature is off. Callers join it after
  *  the container segment with " | ". */
 export function remainingReadSegment(state: EditorState): string | null {
-  if (!settings.get('liveRemainingReadTime')) return null;
+  if (!settings.get('wordCountDetails') || !settings.get('liveRemainingReadTime')) return null;
   // Measured from `selection.to`, not `from`: the end of a selection is
   // the furthest point the user has accounted for, so a selection reads
   // as "I've gone through this much" and what's left starts after it.

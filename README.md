@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="Verbatim .docx files. $0 live co-editing with no account. One link to a full NSDA cite. 4,124 automated tests, all passing." src="docs/marketing/stats.png">
+  <img alt="Verbatim .docx files. $0 live co-editing with no account. One link to a full NSDA cite. 4,125 automated tests, all passing." src="docs/marketing/stats.png">
 </p>
 
 <p align="center">

@@ -10836,20 +10836,26 @@ async function initSingleDocBoot(): Promise<void> {
     // found), so an app left running for days still notices updates.
     // Re-reads the setting each tick, so turning "Check for updates
     // automatically" off stops it; first window only, like above.
+    // Vane's schedule: tick hourly, fetch once a day by the wall clock (a
+    // plain 24 h interval drifts while the laptop sleeps). A last check in
+    // the future means the clock moved back, so it counts as due.
     if (electron) {
-      window.setInterval(
-        () => {
-          if (
-            settings.get('checkForUpdatesOnLaunch') &&
-            settings.get('updateChecksPausedUntil') <= Date.now() // tournament pause
-          ) {
-            void electron.triggerAutoUpdateCheck().catch((err) => {
-              console.warn('Daily update check failed:', err);
-            });
-          }
-        },
-        24 * 60 * 60 * 1000,
-      );
+      const LAST = 'margin.lastUpdateCheck';
+      const DAY = 24 * 60 * 60 * 1000;
+      localStorage.setItem(LAST, String(Date.now()));
+      window.setInterval(() => {
+        const elapsed = Date.now() - Number(localStorage.getItem(LAST) ?? 0);
+        if (
+          (elapsed >= DAY || elapsed < 0) &&
+          settings.get('checkForUpdatesOnLaunch') &&
+          settings.get('updateChecksPausedUntil') <= Date.now() // tournament pause
+        ) {
+          localStorage.setItem(LAST, String(Date.now()));
+          void electron.triggerAutoUpdateCheck().catch((err) => {
+            console.warn('Daily update check failed:', err);
+          });
+        }
+      }, 60 * 60 * 1000);
     }
   }
 }

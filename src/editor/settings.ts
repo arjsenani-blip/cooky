@@ -1077,6 +1077,12 @@ export interface Settings {
    */
   liveDocWordCount: boolean;
   /**
+   * Off by default: the bottom bar shows one number, the read-aloud words.
+   * On adds each reader's time and the card / what's-left readouts
+   * (each still under its own toggle).
+   */
+  wordCountDetails: boolean;
+  /**
    * Append the smallest enclosing container's read time (card /
    * analytic unit / block section) to the live word-count readout —
    * or the selection's when one exists. Cursor moves within a
@@ -1836,7 +1842,7 @@ export const CUSTOM_DASH_STYLES: ReadonlyArray<Settings['customDashStyle']> = [
 ];
 
 const DEFAULTS: Settings = {
-  navWidth: 300,
+  navWidth: 360,
   navMaxLevel: 3,
   navSearchLevel: 0,
   navSearchHideNonMatches: true,
@@ -1975,6 +1981,7 @@ const DEFAULTS: Settings = {
   ],
   liveSelectionWordCount: false,
   liveDocWordCount: true,
+  wordCountDetails: false,
   liveContainerReadTime: true,
   liveRemainingReadTime: false,
   wordCountOrder: 'doc-container-remaining',
@@ -2673,6 +2680,16 @@ export const SETTING_METADATA: SettingMeta[] = [
     category: 'general',
     section: 'Word counts',
     aliases: ['whole document word count', 'doc word count', 'hide word count', 'total word count'],
+  },
+  {
+    key: 'wordCountDetails',
+    label: 'Show read times and more counts in the bottom bar',
+    description:
+      "Off by default: the bottom bar shows one number, the words that get read aloud. Turn it on to add each reader's read time, and the enclosing card / block and what's-left readouts (each still under its own toggle below).",
+    kind: 'toggle',
+    category: 'general',
+    section: 'Word counts',
+    aliases: ['read time', 'reader times', 'word count details', 'more word counts'],
   },
   {
     key: 'liveSelectionWordCount',
@@ -5137,6 +5154,7 @@ function sanitize(s: Settings): Settings {
     readers: sanitizeReaders(s.readers),
     liveSelectionWordCount: s.liveSelectionWordCount === true,
     liveDocWordCount: s.liveDocWordCount === false ? false : true,
+    wordCountDetails: s.wordCountDetails === true,
     // Default-on: preserve `false` only when explicitly set, so
     // installs upgrading from before this setting existed get it on.
     liveContainerReadTime: s.liveContainerReadTime === false ? false : true,

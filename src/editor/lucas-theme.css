@@ -1367,3 +1367,68 @@ select.mg-save-input {
 @media (prefers-reduced-transparency: reduce) {
   .mg-save { background: var(--lb-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ── One pane: sidebar and page area share one glass sheet, no seam ── */
+html body:not(.pmd-multi-doc):not(.pmd-nav-hidden):not(.pmd-home-active) .lb-side {
+  left: var(--lb-gap);
+  width: calc(var(--nav-width) - var(--lb-gap));
+  border-radius: 12px 0 0 12px;
+  box-shadow: none;
+}
+html body:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app,
+body.lb-page-view:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app {
+  background: var(--lb-glass);
+  -webkit-backdrop-filter: var(--lb-glass-blur);
+  backdrop-filter: var(--lb-glass-blur);
+  box-shadow: none;
+}
+html:not(.pmd-home-active) body:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app { border-radius: 0 12px 12px 0; }
+/* One shadow under both, so the join has no edge. */
+html:not(.pmd-home-active) body:not(.pmd-multi-doc):not(.pmd-nav-hidden)::before {
+  content: "";
+  position: fixed;
+  top: calc(var(--ribbon-height) + var(--lb-gap));
+  bottom: var(--lb-gap);
+  left: var(--lb-gap);
+  right: calc(var(--lb-right-chrome, 0px) + var(--lb-gap));
+  border-radius: 12px;
+  box-shadow: var(--lb-shadow-float);
+  pointer-events: none;
+}
+/* Shorter keys and a wider page: less tall-and-narrow. */
+.lb-keys button { gap: 3px; }
+body.lb-page-view :is(#editor, .pmd-pane-editor) .ProseMirror {
+  margin-top: 20px;
+  padding: clamp(24px, 6%, 0.6in) clamp(18px, 5.5%, 0.6in);
+}
+/* Tools sit under the keys as a row of their own, not crammed into the footer. */
+.lb-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 4px; padding: 6px 12px 2px; }
+/* Plain text, no pill: the word lights up in the accent when pressed, then fades back. */
+.lb-tools .lb-side-tool { height: 28px; border-radius: 0; background: none; box-shadow: none; color: var(--lb-ink); opacity: 0.7; font-size: 12.5px; transition: color 0.5s ease, opacity 0.2s ease; }
+.lb-tools .lb-side-tool:hover { background: none; opacity: 1; }
+.lb-tools .lb-side-tool:active { color: var(--lb-accent); opacity: 1; transition: none; }
+.lb-tools .lb-side-tool:focus-visible { outline: 2px solid var(--lb-accent); outline-offset: 1px; border-radius: 4px; }
+.lb-side-tools { justify-content: flex-end; }
+/* The count has room now: let it wrap instead of cutting off. */
+.lb-side-count .status-segment { white-space: normal; line-height: 1.4; }
+/* Dark theme paints #app and the editor solid; keep them on the same glass as the sidebar. */
+:root[data-theme="dark"]:not([data-theme-doc="dark"]) body:not(.pmd-multi-doc):not(.pmd-nav-hidden) #app { background: var(--lb-glass); }
+:root[data-theme="dark"]:not([data-theme-doc="dark"]) body.lb-page-view:not(.pmd-multi-doc) #editor { background: transparent; }
+
+/* ── Roomier sidebar: bigger keys and air between the blocks, so the top doesn't feel piled up ── */
+.lb-side-head { padding: 18px 14px 10px 20px; }
+.lb-side .lb-side-title { font-size: 15px; }
+#lb-fdock { padding: 4px 20px 0; }
+.lb-keys { gap: 8px; margin-bottom: 8px; }
+.lb-keys button { height: 54px; font-size: 14px; border-radius: 10px; }
+.lb-tools { padding: 10px 20px 6px; }
+.lb-tools .lb-side-tool { font-size: 13.5px; }
+.lb-side .pmd-nav-panel { margin-top: 14px; font-size: 14px; }
+.lb-side .pmd-nav-panel header { padding: 6px 14px 6px 20px; }
+.lb-side-foot { padding: 12px 10px 14px; }
+/* Outline rows breathe while the list is short and tighten as it grows (counts only rows shown; collapsed ones aren't in the list). */
+.lb-side .pmd-nav-item { padding-top: 5px; padding-bottom: 5px; }
+.lb-side .pmd-nav-list:has(> .pmd-nav-item:nth-of-type(13)) .pmd-nav-item { padding-top: 2px; padding-bottom: 2px; }
+.lb-side .pmd-nav-list:has(> .pmd-nav-item:nth-of-type(25)) .pmd-nav-item { padding-top: 0; padding-bottom: 0; font-size: 13px; }
+/* The outline wrapper takes the space left between the tools and the footer, and the list scrolls inside it, so a long outline never pushes the word count off screen. */
+.lb-side > #nav-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }

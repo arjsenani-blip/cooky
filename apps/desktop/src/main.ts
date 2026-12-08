@@ -163,6 +163,14 @@ if (process.platform === 'darwin') {
 // owner can be a window the user never clicked, e.g. the timer
 // pop-out). Chromium's autoplay policy would keep such a context
 // suspended — waive it; a local editor has no drive-by-audio concern.
+// The packed package.json has no productName, so Electron would call the app
+// "@cardmirror/desktop" (macOS app menu: About / Hide / Quit). Name it Margin,
+// but pin userData first so settings, journals and history stay where they are.
+{
+  const dataDir = app.getPath('userData');
+  app.setName('Margin');
+  app.setPath('userData', dataDir);
+}
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Start collecting crash minidumps as early as possible. We do

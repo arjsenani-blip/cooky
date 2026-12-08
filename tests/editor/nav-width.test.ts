@@ -44,7 +44,7 @@ describe('nav width is per-window', () => {
     expect(navWidthVar()).toBe(before);
     panel.destroy();
     view.destroy();
-    settings.set('navWidth', 300);
+    settings.set('navWidth', 360);
   });
 
   it('double-clicking the resize handle resets to the factory default and persists it', () => {
@@ -54,8 +54,8 @@ describe('nav width is per-window', () => {
     document.documentElement.style.setProperty('--nav-width', '512px');
     settings.set('navWidth', 512);
     handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    expect(navWidthVar()).toBe('300px'); // applied locally…
-    expect(settings.get('navWidth')).toBe(300); // …and persisted as the default
+    expect(navWidthVar()).toBe('360px'); // applied locally…
+    expect(settings.get('navWidth')).toBe(360); // …and persisted as the default
     host.remove();
   });
 
@@ -68,6 +68,6 @@ describe('nav width is per-window', () => {
     expect(navWidthVar()).toBe(before);
     panel.destroy();
     view.destroy();
-    settings.set('navWidth', 300);
+    settings.set('navWidth', 360);
   });
 });

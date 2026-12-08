@@ -584,7 +584,7 @@ button {
    Both ribbon and nav-panel widths/heights are CSS custom properties so
    the rest of the layout reads from them. */
 :root {
-  --nav-width: 300px;
+  --nav-width: 360px;
   --ribbon-height: 4rem;
   --status-bar-height: 1.8rem;
   /* Per-pane footer (word count + Σ + open button) in multi-doc mode.
