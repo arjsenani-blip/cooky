@@ -15,6 +15,10 @@ jobs:
   smoke:
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Download installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,6 +45,7 @@ jobs:
           "alive after 30s: $alive" | Tee-Object out\status.txt
           if (-not $alive) { "exit code: $($p.ExitCode)" | Tee-Object out\status.txt -Append }
           try { (Invoke-WebRequest http://127.0.0.1:9222/json -UseBasicParsing).Content | Tee-Object out\targets.json } catch { "no debug targets: $_" | Tee-Object out\status.txt -Append }
+          if ($alive) { node .github/scripts/win-probe.mjs out; "probe exit: $LASTEXITCODE" | Tee-Object out\status.txt -Append }
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
