@@ -1207,3 +1207,163 @@ body.pmd-mobile .lb-capsule { display: none; }
 @media (prefers-reduced-transparency: reduce) {
   .lb-side, .lb-capsule, .lb-accent-pop, .pmd-toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--lb-card); }
 }
+
+/* ── Margin save dialog ─────────────────────────────────────────────
+   The name is the big line; the folder sits right under it as a path.
+   The one question the dialog answers is "what is it, and where". */
+.mg-save-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: start center;
+  padding-top: 14vh;
+  background: rgba(15, 15, 15, 0.18);
+  overscroll-behavior: contain;
+}
+:root[data-theme="dark"] .mg-save-overlay { background: rgba(0, 0, 0, 0.4); }
+.mg-save {
+  width: min(460px, calc(100vw - 32px));
+  max-height: 76vh;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 16px;
+  border-radius: 12px;
+  font-family: var(--lb-font);
+  font-size: 13px;
+  color: var(--lb-ink);
+  background: color-mix(in srgb, var(--lb-card) 88%, transparent);
+  -webkit-backdrop-filter: var(--lb-glass-blur);
+  backdrop-filter: var(--lb-glass-blur);
+  box-shadow: var(--lb-glass-edge), var(--lb-shadow-md);
+  animation: mg-save-in 140ms ease-out;
+}
+@keyframes mg-save-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .mg-save { animation: none; } }
+.mg-save-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lb-muted);
+}
+.mg-save-row { display: grid; gap: 6px; min-width: 0; }
+.mg-save-label { font-size: 12px; font-weight: 500; color: var(--lb-muted); }
+/* Name: big, document face, extension trailing in faint ink. */
+.mg-save-name {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  border-bottom: 1px solid var(--lb-hairline);
+  transition: border-color 120ms;
+}
+.mg-save-name:focus-within { border-bottom-color: var(--lb-accent); }
+.mg-save-name .mg-save-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0 6px;
+  border: 0;
+  background: none;
+  font-family: var(--lb-font);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--lb-ink);
+  outline: none;
+  box-shadow: none;
+}
+.mg-save .mg-save-name .mg-save-input:focus,
+.mg-save .mg-save-name .mg-save-input:focus-visible { outline: none; box-shadow: none !important; } /* the underline is its focus ring */
+.mg-save-name .mg-save-input::placeholder { color: var(--lb-faint); }
+.mg-save-ext {
+  flex: none;
+  padding-left: 2px;
+  font-size: 15px;
+  color: var(--lb-faint);
+}
+/* Folder: the path in full, truncated from the left so the last folder shows. */
+.mg-save-folder { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mg-save-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: var(--lb-r);
+  background: rgba(127, 127, 127, 0.08);
+  font: 12px/1.3 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color: var(--lb-ink);
+}
+.mg-save-error { margin: -6px 0 0; font-size: 12px; color: #d44c47; }
+.mg-save-hint { margin: 0; font-size: 12px; color: var(--lb-muted); }
+.mg-save-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.1);
+}
+.mg-save-seg-btn {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  color: var(--lb-muted);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, box-shadow 120ms;
+}
+.mg-save-seg-btn:hover { color: var(--lb-ink); }
+.mg-save-seg-btn[aria-checked="true"] {
+  background: var(--lb-card);
+  color: var(--lb-ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.12), 0 4px 10px -4px rgba(var(--lb-accent-rgb), 0.6);
+}
+select.mg-save-input {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--lb-r);
+  background: rgba(127, 127, 127, 0.08);
+  color: var(--lb-ink);
+  font: inherit;
+}
+.mg-save-custom { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding-top: 2px; }
+.mg-save-custom[hidden] { display: none; }
+.mg-save-check { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.mg-save-check input { accent-color: var(--lb-accent); margin: 0; }
+.mg-save-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.mg-save-btn {
+  flex: none;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--lb-r);
+  background: rgba(127, 127, 127, 0.1);
+  font: inherit;
+  font-weight: 500;
+  color: var(--lb-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 120ms, box-shadow 120ms;
+}
+.mg-save-btn:hover { background: rgba(127, 127, 127, 0.18); }
+.mg-save-btn:disabled { opacity: 0.5; cursor: default; }
+.mg-save-primary {
+  min-width: 84px;
+  background: var(--lb-accent);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px rgba(var(--lb-accent-rgb), 0.9);
+}
+.mg-save-primary:hover { background: var(--lb-accent-deep); }
+/* Dark theme lightens the accent, so white text drops near 2:1; dark ink reads. */
+:root[data-theme="dark"] .mg-save-primary { color: #191919; }
+.mg-save :is(button, select, input[type="checkbox"]):focus-visible { outline: none; box-shadow: var(--lb-ring); }
+@media (prefers-reduced-transparency: reduce) {
+  .mg-save { background: var(--lb-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

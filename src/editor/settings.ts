@@ -531,6 +531,9 @@ export interface Settings {
    *  is `fixedFolder`. Empty falls the command back to the OS save
    *  dialog. */
   sendDocFolder: string;
+  /** Folder new documents save into (the new-file dialog remembers the
+   *  last one picked). Empty = Documents/Margin. */
+  newDocFolder: string;
   /** Where Save Read Doc writes — same model as `sendDocDestination`. */
   readDocDestination: 'sameFolder' | 'fixedFolder';
   /** Destination folder for Save Read Doc when `readDocDestination` is
@@ -622,6 +625,9 @@ export interface Settings {
    *  the left, left of the file buttons). Off by default — undo/redo
    *  always work by keyboard; this is a mouse-first affordance. */
   showUndoRedoButtons: boolean;
+  /** The 1–4 heading-level buttons atop the sidebar outline. Off by default;
+   *  the outline then uses "Default navigation depth". */
+  showNavLevelButtons: boolean;
   /** Whether to check for updates automatically (desktop only).
    *  ON by default since 2026-07-27 (opt-OUT — was opt-in; the fleet
    *  wasn't converging and old builds dominated relay traffic). The
@@ -1851,6 +1857,7 @@ const DEFAULTS: Settings = {
   markedDocPrefix: 'MARKED_',
   sendDocDestination: 'sameFolder',
   sendDocFolder: '',
+  newDocFolder: '',
   markedCardsDestination: 'sameFolder',
   markedCardsFolder: '',
   readDocDestination: 'sameFolder',
@@ -1865,6 +1872,7 @@ const DEFAULTS: Settings = {
   iconSet: 'modern',
   showDocNameChip: false,
   showUndoRedoButtons: false,
+  showNavLevelButtons: false,
   checkForUpdatesOnLaunch: true,
   updateChecksPausedUntil: 0,
   commentsColumnWidth: 320,
@@ -2808,11 +2816,21 @@ export const SETTING_METADATA: SettingMeta[] = [
     key: 'defaultSaveFormat',
     label: 'Default file format for new documents',
     description:
-      'Sets the format the Save-As dialog defaults to for a doc you haven\'t saved before. .docx is the default — Word- and Verbatim-compatible. Pick .cmir to make every new doc save in CardMirror\'s native format (lossless, and the only format that supports autosave). Doesn\'t affect existing files on disk — those always re-save in whatever format they were opened from.',
+      'Sets the format the Save-As dialog defaults to for a doc you haven\'t saved before. .docx is the default — Word- and Verbatim-compatible. Pick .cmir to make every new doc save in Margin\'s native format (lossless, and the only format that supports autosave). Doesn\'t affect existing files on disk — those always re-save in whatever format they were opened from.',
     kind: 'saveFormat',
     category: 'files',
     section: 'New documents',
     mobile: true,
+  },
+  {
+    key: 'newDocFolder',
+    label: 'Folder for new documents',
+    description:
+      'Where the new-file dialog saves a document you create. Leave empty for Documents/Margin. The dialog remembers the last folder you pick there.',
+    kind: 'folder',
+    category: 'files',
+    section: 'New documents',
+    electronOnly: true,
   },
   {
     key: 'includeSpeechDocPocket',
@@ -3367,6 +3385,16 @@ export const SETTING_METADATA: SettingMeta[] = [
     category: 'appearance',
     section: 'Theme & chrome',
     aliases: ['undo button', 'redo button', 'undo redo'],
+  },
+  {
+    key: 'showNavLevelButtons',
+    label: 'Show outline level buttons',
+    description:
+      'Off by default. When on, the 1–4 buttons above the sidebar outline pick how many heading levels it shows for the open document. When off, the outline uses Default navigation depth.',
+    kind: 'toggle',
+    category: 'appearance',
+    section: 'Theme & chrome',
+    aliases: ['1234', 'heading levels', 'outline depth', 'nav levels'],
   },
   {
     key: 'ribbonTooltipMode',
@@ -4927,6 +4955,7 @@ function sanitize(s: Settings): Settings {
     sendDocDestination:
       s.sendDocDestination === 'fixedFolder' ? 'fixedFolder' : 'sameFolder',
     sendDocFolder: typeof s.sendDocFolder === 'string' ? s.sendDocFolder : '',
+    newDocFolder: typeof s.newDocFolder === 'string' ? s.newDocFolder : '',
     markedCardsDestination:
       s.markedCardsDestination === 'fixedFolder' ? 'fixedFolder' : 'sameFolder',
     markedCardsFolder:
@@ -4947,6 +4976,7 @@ function sanitize(s: Settings): Settings {
     iconSet: s.iconSet === 'classic' ? 'classic' : 'modern',
     showDocNameChip: !!s.showDocNameChip,
     showUndoRedoButtons: !!s.showUndoRedoButtons,
+    showNavLevelButtons: !!s.showNavLevelButtons,
     checkForUpdatesOnLaunch: !!s.checkForUpdatesOnLaunch,
     updateChecksPausedUntil:
       Number.isFinite(Number(s.updateChecksPausedUntil)) && Number(s.updateChecksPausedUntil) > 0

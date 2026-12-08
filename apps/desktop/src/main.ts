@@ -1641,12 +1641,32 @@ async function writeUnique(dir: string, filename: string, bytes: unknown): Promi
   throw new Error(`${dir} already has 999 copies of this file name.`);
 }
 
-ipcMain.handle('host:save-new-doc', async (_event, filename: unknown, bytes: unknown) => {
-  if (typeof filename !== 'string' || filename.length === 0) {
-    throw new Error('host:save-new-doc: filename must be a non-empty string.');
-  }
-  return writeUnique(path.join(app.getPath('documents'), 'Margin'), filename, bytes);
-});
+const defaultSaveFolder = (): string => path.join(app.getPath('documents'), 'Margin');
+ipcMain.handle('host:default-save-folder', () => defaultSaveFolder());
+
+/** Save a doc into a folder the user chose in Margin's save dialog.
+ *  No folder → Documents/Margin with a unique name (never overwrites).
+ *  With a folder, an existing file of that name returns 'exists' unless
+ *  `overwrite` (the user confirmed Replace). */
+ipcMain.handle(
+  'host:save-new-doc',
+  async (_event, filename: unknown, bytes: unknown, opts?: { folder?: unknown; overwrite?: unknown }) => {
+    if (typeof filename !== 'string' || filename.length === 0) {
+      throw new Error('host:save-new-doc: filename must be a non-empty string.');
+    }
+    const folder = opts?.folder;
+    if (folder == null || folder === '') return writeUnique(defaultSaveFolder(), filename, bytes);
+    if (typeof folder !== 'string' || !path.isAbsolute(folder)) {
+      throw new Error('host:save-new-doc: folder must be an absolute path.');
+    }
+    const safe = path.basename(filename).replace(/[\\/:*?"<>|]/g, '-');
+    const target = path.join(folder, safe);
+    if (opts?.overwrite !== true && (await fs.stat(target).then(() => true, () => false))) return 'exists';
+    await saveNewDoc(target, bytesToBuffer(bytes), { mkdir: true });
+    grantReadPath(target);
+    return { name: path.basename(target), handle: target };
+  },
+);
 
 /** The "My Drive" folder of Google Drive for desktop, if installed. */
 async function googleMyDrive(): Promise<string | null> {
@@ -2180,11 +2200,23 @@ ipcMain.handle('host:learn-op', (_event, op: unknown): Promise<string> => getLea
 // boot to retrieve the payload (or `null` if it was just opened
 // blank). Main owns the pending-map keyed by window id.
 
+/** Windows opened by New (a null spawn): each asks once for the new
+ *  file's name, format and folder. Dock-reopen windows aren't in here. */
+const newFileWindows = new Set<number>();
+ipcMain.handle('host:claim-new-file', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return win ? newFileWindows.delete(win.id) : false;
+});
+
 ipcMain.handle('host:spawn-window', async (_event, payload: InitialDocPayload | null) => {
   // `payload.bytes` may arrive as a Buffer / typed array depending on
   // the IPC transfer; stored as-is — the renderer normalizes at read
   // time.
   const newWin = createWindow(payload ?? undefined);
+  if (!payload) {
+    newFileWindows.add(newWin.id);
+    newWin.once('closed', () => newFileWindows.delete(newWin.id));
+  }
   // If the spawn carries an on-disk path, claim it for the new
   // window right away so a concurrent open in a third window
   // can't sneak in between spawn and the new window's mount.

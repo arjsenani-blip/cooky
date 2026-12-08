@@ -171,7 +171,7 @@ import {
   CHROME_SCALE_MIN_PCT,
   CHROME_SCALE_MAX_PCT,
   migrateAutoUpdateOptOut, migrateDistinguishShadingDefault, effectiveDocTypeFormat } from './settings.js';
-import { openSaveAs } from './save-as-ui.js';
+import { openSaveAs, prettyFolder, type OpenSaveAsOptions, type SaveAsResult } from './save-as-ui.js';
 import { highlightColorLabel, shadingColorLabel } from './color-palette.js';
 import { viewportSpellcheckPlugin } from './viewport-spellcheck.js';
 import { commentsPlugin, commentsKey, loadThreads, getCommentsState, gcOrphanThreads, newCommentId, setCommentIdSessionResolver } from './comments-plugin.js';
@@ -4156,6 +4156,7 @@ function applyPillVisibility(): void {
     'pmd-undoredo-hidden',
     !settings.get('showUndoRedoButtons'),
   );
+  document.documentElement.classList.toggle('pmd-navlevels-hidden', !settings.get('showNavLevelButtons'));
   // Numbering cluster is on by default; hide it when the setting is off. The
   // class carries `!important` so it wins over the shrink waterfall.
   document.documentElement.classList.toggle(
@@ -8492,59 +8493,104 @@ async function confirmDocxDropsLiveLinks(): Promise<boolean> {
  *  where an escaped rejection silently aborts the close (field bug
  *  2026-07-12: "click Save As → nothing happens"). A crash anywhere in the
  *  flow now surfaces as an explicit dialog and reads as a failed save. */
-/** First save of a never-saved doc on desktop: ask for a name (the
- *  doc's own name pre-filled unless it's still "Untitled"), then write a
- *  full-fidelity .docx into ~/Documents/Margin and adopt it as the
- *  working file, so later saves go in place and recents can reopen it.
+/** Margin's save dialog, then a write straight into the folder the user
+ *  chose (desktop) or the browser's own save (web). A failed write reopens
+ *  the dialog with the reason, so the save always has a way out. Returns
+ *  the choice and the written file, or null on cancel. */
+async function chooseAndWrite(
+  dialog: Omit<OpenSaveAsOptions, 'folder' | 'pickFolder' | 'error'>,
+  nearPath: string | null,
+  serialize: (choice: SaveAsResult) => Promise<Uint8Array>,
+  /** False when the bytes aren't the active doc (recovered drafts). */
+  checkLiveLinks = true,
+): Promise<{ choice: SaveAsResult; result: { name: string; handle: unknown } } | null> {
+  const electron = getElectronHost();
+  const near = nearPath ? nearPath.replace(/[\\/][^\\/]*$/, '') : '';
+  let folder: string | null = electron
+    ? near || settings.get('newDocFolder') || (await electron.defaultSaveFolder())
+    : null;
+  let opts: OpenSaveAsOptions = { ...dialog, folder };
+  if (electron && folder) {
+    opts.pickFolder = (cur) => electron.pickDirectory({ title: 'Choose where to save', defaultPath: cur });
+  }
+  for (;;) {
+    const choice = await openSaveAs(opts);
+    if (!choice) return null;
+    if (checkLiveLinks && choice.format === 'docx' && !(await confirmDocxDropsLiveLinks())) return null;
+    const bytes = await warnIfSlow(serialize(choice), choice.filename);
+    if (!electron || !choice.folder) {
+      const result = await getHost().saveAs(choice.filename, bytes, {
+        filters: saveFiltersForFormat(choice.format),
+        ...(nearPath ? { nearPath } : {}),
+      });
+      return result ? { choice, result: { name: result.name, handle: result.handle ?? null } } : null;
+    }
+    folder = choice.folder;
+    const retry = (error: string): void => {
+      opts = { ...opts, initialFilename: choice.filename, defaultFormat: choice.format, folder, error };
+    };
+    try {
+      let result = await electron.saveNewDoc(choice.filename, bytes, { folder });
+      if (result === 'exists') {
+        const replace = await confirmDialog(`${choice.filename} already exists in that folder. Replace it?`, {
+          title: 'Replace file?',
+          okLabel: 'Replace',
+        });
+        if (!replace) {
+          retry(`${choice.filename} already exists there. Pick another name or folder.`);
+          continue;
+        }
+        result = await electron.saveNewDoc(choice.filename, bytes, { folder, overwrite: true });
+      }
+      if (!result || result === 'exists') {
+        retry('This version of Margin could not write there. Try another folder.');
+        continue;
+      }
+      return { choice, result };
+    } catch (err) {
+      console.error('Save failed:', err);
+      retry(`Couldn't save there: ${fileLockedMessage(err) ?? (err instanceof Error ? err.message : String(err))}`);
+    }
+  }
+}
+
+/** First save of a never-saved doc (or a doc just created with New):
+ *  Margin's dialog in "new" mode (name, format, folder), then the whole
+ *  document is written into that folder and adopted as the working file,
+ *  so later saves go in place. Remembers the folder for next time.
  *  Returns null when this host can't (caller falls back to Save As). */
 async function runFirstSaveFlow(): Promise<boolean | null> {
   const electron = getElectronHost();
   if (!electron) return null;
-  const file = activeFile();
-  const current = basenameWithoutExt(file.filename ?? '');
-  const typed = await promptForText({
-    message: 'Name this file',
-    initial: /^untitled( document)?( \(\d+\))?$/i.test(current) ? '' : current,
-    placeholder: 'e.g. 1AC Data Centers',
-    okLabel: 'Save',
-    detail: 'Saved as a .docx in Documents/Margin.',
-  });
-  if (typed == null) return false;
-  const stem = basenameWithoutExt(typed.trim()) || 'Untitled';
-  if (!(await confirmDocxDropsLiveLinks())) return false;
+  const current = basenameWithoutExt(activeFile().filename ?? '');
   const forkDocId = crypto.randomUUID();
-  const commitClean = captureActiveDocCleanToken();
-  const filename = `${stem}.docx`;
-  const bytes = await warnIfSlow(
-    serializeForSave(
-      'docx',
-      { includeComments: true, includeAnalytics: true, includeUndertags: true, readMode: false },
-      forkDocId,
-    ),
-    filename,
+  let commitClean = captureActiveDocCleanToken();
+  const written = await chooseAndWrite(
+    {
+      initialFilename: /^untitled( document)?( \(\d+\))?$/i.test(current) ? '' : current,
+      defaultFormat: settings.get('defaultSaveFormat'),
+      mode: 'new',
+      title: 'Save new file',
+    },
+    null,
+    (choice) => {
+      commitClean = captureActiveDocCleanToken();
+      return serializeForSave(choice.format, { includeComments: true, includeAnalytics: true, includeUndertags: true, readMode: false }, forkDocId);
+    },
   );
-  let result: { name: string; handle: string } | null;
-  try {
-    result = await electron.saveNewDoc(filename, bytes);
-  } catch (err) {
-    // Documents/Margin refused the write (macOS folder access denied, disk
-    // full, …): let the user pick a folder instead of losing the save.
-    console.error('First save failed:', err);
-    showToast(`Couldn't save to Documents/Margin (${fileLockedMessage(err) ?? (err instanceof Error ? err.message : String(err))}). Pick a folder instead.`, { durationMs: 5000 });
-    return null;
-  }
-  if (!result) return null;
-  // Never-saved doc: its annotations MOVE to the new file (same as a
-  // full Save As with no on-disk original).
+  if (!written) return false;
+  const { choice, result } = written;
+  if (choice.folder) settings.set('newDocFolder', choice.folder);
+  // Never-saved doc: its annotations MOVE to the new file.
   const { docId: srcDocId, sessionUid } = activeDocIdentity();
-  commitSaveResult(result.name, result.handle, 'docx');
+  commitSaveResult(result.name, result.handle, choice.format);
   learnStore.rekeyDoc(srcDocId ?? sessionUid, forkDocId);
   setActiveDocId(forkDocId);
-  learnStore.registerDoc({ docId: forkDocId, path: result.handle, name: result.name, format: 'docx' });
+  learnStore.registerDoc({ docId: forkDocId, path: typeof result.handle === 'string' ? result.handle : null, name: result.name, format: choice.format });
   commitClean();
   flashSaveSuccess();
   markNonPristineStarter();
-  showToast(`Saved ${result.name} to Documents/Margin`, { durationMs: 3000 });
+  showToast(`Saved ${result.name} to ${choice.folder ? prettyFolder(choice.folder) : 'your computer'}`, { durationMs: 3000 });
   return true;
 }
 
@@ -8570,7 +8616,7 @@ async function runSaveToGoogleDocsFlow(): Promise<void> {
     }
     // shortcut: no Drive for desktop → manual upload; a Drive API upload needs a Google OAuth client.
     const local = host ? await host.saveNewDoc(filename, bytes) : null;
-    if (host && local) {
+    if (host && local && local !== 'exists') {
       void host.showItemInFolder(local.handle);
       void host.openExternal('https://drive.google.com/drive/my-drive');
       showToast(`Drag ${local.name} into Google Drive, then open it with Google Docs. (Install Google Drive for desktop to make this one click.)`, { durationMs: 8000 });
@@ -8607,68 +8653,46 @@ async function runSaveAsFlowInner(): Promise<boolean> {
   // format on Save As); otherwise honor the user's preferred
   // default for new docs.
   const defaultFormat: 'cmir' | 'docx' = file.format ?? settings.get('defaultSaveFormat');
-  const choice = await openSaveAs({
-    initialFilename: suggestedName,
-    defaultFormat,
-  });
-  if (!choice) return false;
-  // Writing to .docx flattens live views / linked copies — confirm first.
-  if (choice.format === 'docx' && !(await confirmDocxDropsLiveLinks())) return false;
   // A full-fidelity save (everything included, not read-mode) IS the
   // working document written to disk, so the doc adopts the new
-  // name / handle / format. Anything that drops content — the Send
-  // Doc / Read Doc presets, or a Save Custom with boxes unchecked —
-  // produces a separate, lossy export: the working document keeps
-  // its own identity (otherwise it would think it's named e.g.
-  // SEND_X and the duplicate-open guard would block reopening that
-  // export), its dirty state, and its recovery journal.
-  // Baking the private layer (notes / AI threads) into the file is a
-  // one-way snapshot, so it's a derived export too — the working doc
-  // keeps its own identity AND its private layer (otherwise reopening
-  // would double-load the notes as both comments and re-anchored notes).
-  const isFullSave =
-    choice.includeComments &&
-    choice.includeAnalytics &&
-    choice.includeUndertags &&
-    !choice.readMode &&
-    !choice.includeNotes &&
-    !choice.includeAiThreads &&
-    !choice.markedCardsOnly &&
-    choice.numbering === 'keep';
+  // name / handle / format. Anything that drops content (Send / Read /
+  // Marked, or a Custom save with boxes unchecked, or baked private
+  // notes / AI threads) is a separate, lossy export: the working doc
+  // keeps its own identity, dirty state and recovery journal.
+  const fullSave = (c: SaveAsResult): boolean =>
+    c.includeComments && c.includeAnalytics && c.includeUndertags && !c.readMode &&
+    !c.includeNotes && !c.includeAiThreads && !c.markedCardsOnly && c.numbering === 'keep';
+  let forkDocId: string | undefined;
+  let commitClean = captureActiveDocCleanToken();
   try {
-    // A full Save As is a distinct logical doc → fork a new docId (the
-    // original file keeps its own). Derived/lossy exports get no docId
-    // (clean copies). Works in both layouts via the focused-doc identity.
-    const forkDocId = isFullSave ? crypto.randomUUID() : undefined;
-    // Before serializing, same as runSaveFlowInner — mid-write edits
-    // must keep the doc dirty. Only consumed on the full-save path.
-    const commitClean = captureActiveDocCleanToken();
-    // Same pre-write watchdog as the in-place save: a hung serialize
-    // here suppressed even the OS file picker (field case 2026-08-29).
-    const bytes = await warnIfSlow(
-      serializeForSave(
-        choice.format,
-        {
-          includeComments: choice.includeComments,
-          includeAnalytics: choice.includeAnalytics,
-          includeUndertags: choice.includeUndertags,
-          readMode: choice.readMode,
-          includeNotes: choice.includeNotes,
-          includeAiThreads: choice.includeAiThreads,
-          markedCardsOnly: choice.markedCardsOnly,
-          numbering: choice.numbering,
-        },
-        forkDocId,
-      ),
-      choice.filename,
+    const written = await chooseAndWrite(
+      { initialFilename: suggestedName, defaultFormat },
+      typeof file.handle === 'string' && file.handle ? file.handle : null,
+      (choice) => {
+        // A full Save As is a distinct logical doc → fork a new docId;
+        // derived exports get none (clean copies).
+        forkDocId = fullSave(choice) ? crypto.randomUUID() : undefined;
+        // Before serializing: mid-write edits must keep the doc dirty.
+        commitClean = captureActiveDocCleanToken();
+        return serializeForSave(
+          choice.format,
+          {
+            includeComments: choice.includeComments,
+            includeAnalytics: choice.includeAnalytics,
+            includeUndertags: choice.includeUndertags,
+            readMode: choice.readMode,
+            includeNotes: choice.includeNotes,
+            includeAiThreads: choice.includeAiThreads,
+            markedCardsOnly: choice.markedCardsOnly,
+            numbering: choice.numbering,
+          },
+          forkDocId,
+        );
+      },
     );
-    const result = await getHost().saveAs(choice.filename, bytes, {
-      filters: saveFiltersForFormat(choice.format),
-      // Open the dialog next to the doc's current path (or, after a
-      // rename/move broke it, the nearest surviving parent folder).
-      ...(typeof file.handle === 'string' && file.handle ? { nearPath: file.handle } : {}),
-    });
-    if (!result) return false;
+    if (!written) return false;
+    const { choice, result } = written;
+    const isFullSave = fullSave(choice);
     if (isFullSave) {
       // Read the pre-fork identity before committing the new file
       // (commitSaveResult leaves docId untouched, but read first to be
@@ -10754,6 +10778,10 @@ async function initSingleDocBoot(): Promise<void> {
   if (modeSwitchPending) {
     console.log(`[cardmirror] modeswitch: single-pane boot, isFirst=${isFirst}`);
   }
+  // A blank window opened by New: ask for the name, format and folder now,
+  // so the file exists on disk from the start. Cancel keeps it untitled
+  // (its first save asks again).
+  if (!isFirst && !modeSwitchPending && (await getElectronHost()?.claimNewFile())) void runFirstSaveFlow();
   if (isFirst) {
     // Re-report after the roll-over emptied the live map, so this
     // window is represented again straight away.
@@ -11419,25 +11447,14 @@ async function saveRecoveryEntry(entry: JournalEntry): Promise<boolean> {
   // No handle, or host can't save in place — open the Save-As
   // modal pre-filled with the entry's name + format. Anything the
   // user picks here writes a fresh file.
-  const choice = await openSaveAs({
-    initialFilename: entry.filename || 'Untitled',
-    defaultFormat: entry.format ?? 'cmir',
-  });
-  if (!choice) return false;
   try {
-    const bytes = await reserializeJournalAs(entry, choice.format);
-    const filters =
-      choice.format === 'cmir'
-        ? [{ name: 'Margin native (.cmir)', extensions: ['cmir'] }]
-        : [{ name: 'Microsoft Word (.docx)', extensions: ['docx'] }];
-    const result = await host.saveAs(choice.filename, bytes, {
-      filters,
-      // Land the dialog near the draft's original location (or its
-      // nearest surviving parent, when the gone-file fallback routed
-      // us here after a rename/move).
-      ...(typeof entry.handle === 'string' && entry.handle ? { nearPath: entry.handle } : {}),
-    });
-    if (!result) return false;
+    const written = await chooseAndWrite(
+      { initialFilename: entry.filename || 'Untitled', defaultFormat: entry.format ?? 'cmir', mode: 'new', title: 'Save recovered draft' },
+      typeof entry.handle === 'string' && entry.handle ? entry.handle : null,
+      (choice) => reserializeJournalAs(entry, choice.format),
+      false,
+    );
+    if (!written) return false;
     await host.deleteJournal(entry.uid).catch(() => {
       /* best-effort */
     });

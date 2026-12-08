@@ -4710,6 +4710,7 @@ html.pmd-quickcards-hidden #quickcards-stack {
   padding-right: 0.4rem;
   margin-right: 0.2rem;
 }
+html.pmd-navlevels-hidden .pmd-nav-level-group { display: none; }
 html.pmd-undoredo-hidden #undo-redo-stack {
   display: none !important;
 }

@@ -314,7 +314,13 @@ interface ElectronAPI {
     opts: { folder: string | null; siblingHandle: string | null; filename: string },
     bytes: Uint8Array,
   ): Promise<{ name: string; handle: string } | 'collision' | null>;
-  saveNewDoc?(filename: string, bytes: Uint8Array): Promise<{ name: string; handle: string }>;
+  saveNewDoc?(
+    filename: string,
+    bytes: Uint8Array,
+    opts?: { folder?: string; overwrite?: boolean },
+  ): Promise<{ name: string; handle: string } | 'exists'>;
+  defaultSaveFolder?(): Promise<string>;
+  claimNewFile?(): Promise<boolean>;
   saveToGoogleDrive?(filename: string, bytes: Uint8Array): Promise<{ name: string; handle: string } | null>;
   claimLaunchSplash?(): Promise<boolean>;
   researchFetchPage?(url: string): Promise<ResearchResult<{ url: string; html: string }>>;
@@ -979,8 +985,19 @@ export class ElectronHost implements Host {
   async saveNewDoc(
     filename: string,
     bytes: Uint8Array,
-  ): Promise<{ name: string; handle: string } | null> {
-    return (await api().saveNewDoc?.(filename, bytes)) ?? null;
+    opts?: { folder?: string; overwrite?: boolean },
+  ): Promise<{ name: string; handle: string } | 'exists' | null> {
+    return (await api().saveNewDoc?.(filename, bytes, opts)) ?? null;
+  }
+
+  /** True once for a window opened by New. */
+  async claimNewFile(): Promise<boolean> {
+    return (await api().claimNewFile?.()) ?? false;
+  }
+
+  /** Documents/Margin (the default folder for new docs); null on an older preload. */
+  async defaultSaveFolder(): Promise<string | null> {
+    return (await api().defaultSaveFolder?.()) ?? null;
   }
 
   /** Copy into Google Drive for desktop's My Drive/Margin; null when Drive
