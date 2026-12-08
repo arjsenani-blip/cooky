@@ -5590,10 +5590,12 @@ function makeStarterDoc(): PMNode {
     ),
     blank(),
     n['hat']!.create({ id: newHeadingId() }, schema.text('What’s new in Margin')),
-    paraIndented('Create PF Cite (Mod-Alt-X): paste an article link and get the full NSDA cite — author, qualifications, date, title, publication, link, date accessed — signed with your signature, with an empty tag line above it for your tag.'),
-    paraIndented('Evidence Search (Mod-Alt-Shift-E): search Logos and OpenCaselist in plain words and insert cards as they were cut.'),
-    paraIndented('Save (Mod-S): one button. A new document asks for a name, then saves a .docx into Documents/Margin.'),
-    paraIndented('Shrink (Mod-8) now keeps highlighted and formatted text full size, like Verbatim.'),
+    paraIndented('The sidebar spaces itself to fit: roomy for a short file, tighter as the outline grows. A long outline scrolls on its own, so the word count stays put.'),
+    paraIndented('Evidence, PF Cite, Shrink and Unlink sit in the sidebar as plain words and light up in your accent color when pressed.'),
+    paraIndented('PF Cite (Mod-Alt-X): paste an article link and get the full NSDA cite, signed with your tag, with an empty tag line above it.'),
+    paraIndented('Evidence (Mod-Alt-Shift-E): search Logos and OpenCaselist in plain words and insert cards as they were cut.'),
+    paraIndented('Save (Mod-S): a new document asks for its name, its format (Word or Margin) and its folder, then saves exactly there.'),
+    paraIndented('Live co-editing is free and needs no account.'),
     blank(),
     paraText(
       'This guide writes "Mod" for your main modifier key: Ctrl on Windows and Linux, ⌘ on macOS.',
@@ -5603,7 +5605,7 @@ function makeStarterDoc(): PMNode {
     // Section 1: Try it
     n['hat']!.create({ id: newHeadingId() }, schema.text('1. Open your own files')),
     paraText(
-      'Click 📂 in the ribbon to open a real Verbatim file. Margin renders its styles and structure faithfully; Save As (💾, or Mod-Shift-S) writes back a Verbatim-native .docx.',
+      'Press Mod-O, or click Home in the bar at the top, to load a real Verbatim file. Margin keeps its styles and structure, and Save (Mod-S, or the save button at the top of the sidebar) writes back a Verbatim-native .docx.',
     ),
     blank(),
     paraText(
@@ -5675,7 +5677,7 @@ function makeStarterDoc(): PMNode {
     // Section 3: Moving things around
     n['hat']!.create({ id: newHeadingId() }, schema.text('3. Moving things around')),
     paraText(
-      'The nav pane on the left is your outline. Click an entry to jump to it; double-click to fold its sub-tree. The 1 · 2 · 3 · 4 buttons set how deep the outline goes.',
+      'The sidebar on the left holds your outline. Click an entry to jump to it; double-click to fold its sub-tree. To set how deep the outline goes, turn on ⚙ → Appearance → "Show outline level buttons" for the 1 · 2 · 3 · 4 buttons.',
     ),
     blank(),
     paraText(
@@ -5690,11 +5692,11 @@ function makeStarterDoc(): PMNode {
     // Section 4: Read mode
     n['hat']!.create({ id: newHeadingId() }, schema.text('4. Read mode')),
     paraText(
-      'Click 👁️ to read at the podium. Everything but Tags, Cites, Analytics, and highlighted text hides, and typing is locked out so a stray key can\'t edit the doc. Click 👁️ again or press Esc to exit.',
+      'Click the eye at the top of the sidebar to read at the podium. Everything but Tags, Cites, Analytics, and highlighted text hides, and typing is locked out so a stray key can\'t edit the doc. Click the eye again or press Esc to exit.',
     ),
     blank(),
     paraText(
-      'The status bar shows live read-time estimates for your top two readers. Set their names and words-per-minute in ⚙ → General → "Readers for read-time estimates".',
+      'The bottom bar shows one word count. For live read-time estimates, turn on ⚙ → General → "Show read times and more counts in the bottom bar", and set your readers\' names and words-per-minute under "Readers for read-time estimates".',
     ),
     blank(),
 
@@ -5723,22 +5725,18 @@ function makeStarterDoc(): PMNode {
     // Section 7: Collaboration
     n['hat']!.create({ id: newHeadingId() }, schema.text('7. Share and co-edit')),
     paraText(
-      'In the desktop app, Margin machines can send cards to each other and co-edit documents live — both end-to-end encrypted. Turn on Enable collaboration in ⚙ → Collaboration to get your pairing code and the Send / Receive pills, then swap codes with teammates to send cards straight to their machines.',
+      'In the desktop app, Margin machines can send cards to each other and co-edit documents live — both end-to-end encrypted. Turn on ⚙ → Comments & AI → "Enable collaboration" to get your pairing code and the Send / Receive pills, then swap codes with teammates to send cards straight to their machines.',
     ),
     blank(),
     paraText(
-      'For live co-editing, click the Send pill and press the invite button on a recipient — or run Start Collaboration Session from the command bar and share the code it copies. Up to 10 people type in one document with live cursors, and everyone keeps their copy when the session ends.',
-    ),
-    blank(),
-    paraText(
-      'On the official relay these features require a linked paid Debate Decoded membership (⚙ → Collaboration).',
+      'For live co-editing, click Share in the bar at the top: it starts a session and copies its code. Share the code, and up to 10 people type in one document with live cursors. Everyone keeps their copy when the session ends. It\'s free on Margin\'s own relay, no account needed.',
     ),
     blank(),
 
     // Section 8: Settings
     n['hat']!.create({ id: newHeadingId() }, schema.text('8. Make it yours')),
     paraText(
-      'Click ⚙ for Settings and 📖 for the full keyboard reference any time.',
+      'Click ⚙ at the bottom of the sidebar for Settings, including your accent color, your debate tag and every keyboard shortcut. The dot in the sidebar\'s top corner changes the accent too.',
     ),
     blank(),
 
@@ -5747,7 +5745,7 @@ function makeStarterDoc(): PMNode {
     // heading the nav pane surfaces.
     n['hat']!.create({ id: newHeadingId() }, schema.text('Done with the tour?')),
     paraText(
-      'Turn off ⚙ → Files → "Onboarding doc for new documents" and new documents will open blank. When you\'re ready, open a .docx with 📂 — or just start editing this one. Welcome aboard!',
+      'Turn off ⚙ → General → "Onboarding doc for new documents" and new documents will open blank. When you\'re ready, open a .docx with Mod-O, or just start editing this one.',
     ),
   ]);
 }

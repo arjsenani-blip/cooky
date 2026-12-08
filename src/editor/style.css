@@ -12340,6 +12340,12 @@ body.pmd-multi-nav-empty.pmd-multi-doc #status-bar {
   box-sizing: border-box;
 }
 
+/* Create PF Cite's fill-in form: labelled fields stacked, scrolls on short windows. */
+.pmd-cite-form { max-height: 90vh; overflow-y: auto; }
+.pmd-cite-form-field { display: block; margin-top: 0.55rem; }
+.pmd-cite-form-field > span { display: block; margin-bottom: 0.2rem; font-size: 0.8rem; color: var(--pmd-c-text-muted); }
+.pmd-cite-form textarea.pmd-text-prompt-input { min-height: 3.2rem; }
+
 /* Multiline (`<textarea>`) variant — fixed minimum height so the user
    sees a few lines of context for alt-text-style use cases. */
 textarea.pmd-text-prompt-input {

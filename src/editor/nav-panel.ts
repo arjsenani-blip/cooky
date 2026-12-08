@@ -1189,6 +1189,10 @@ export class NavigationPanel {
       // zero width — yielding a squashed row. Normalize to truly empty
       // so the CSS fallback applies.
       label.textContent = entry.text.trim() === '' ? '' : entry.text;
+      // Full title on hover, only when the ellipsis has cut it off.
+      label.addEventListener('mouseenter', () => {
+        label.title = label.scrollWidth > label.clientWidth ? entry.text : '';
+      });
       if (matchAt != null) {
         li.classList.add('pmd-nav-search-hit');
         this.searchHitRows.push(li);

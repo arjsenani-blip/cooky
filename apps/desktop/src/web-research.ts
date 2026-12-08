@@ -46,6 +46,13 @@ function errorText(err: unknown): string {
 
 // ─── Page fetch (PF cite creator) ────────────────────────────────────
 
+const TURNED_AWAY = new Set([401, 403, 406, 429, 451, 503]);
+const BROWSER_HEADERS = {
+  'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'accept-language': 'en-US,en;q=0.9',
+};
+
 /** GET an http(s) page as text. HTML only, capped, redirects followed. */
 export async function fetchPage(rawUrl: unknown): Promise<Result<{ url: string; html: string }>> {
   let url: URL;
@@ -58,10 +65,14 @@ export async function fetchPage(rawUrl: unknown): Promise<Result<{ url: string; 
     return { ok: false, error: 'Only http and https links can be fetched.' };
   }
   try {
-    const res = await timedFetch(url.href, {
+    let res = await timedFetch(url.href, {
       redirect: 'follow',
       headers: { 'user-agent': USER_AGENT, accept: 'text/html,application/xhtml+xml' },
     });
+    // Many news sites turn away anything that isn't a browser: ask again as one.
+    if (TURNED_AWAY.has(res.status)) {
+      res = await timedFetch(url.href, { redirect: 'follow', headers: BROWSER_HEADERS });
+    }
     if (!res.ok) return { ok: false, error: `The site answered ${res.status}.`, status: res.status };
     const type = res.headers.get('content-type') ?? '';
     if (type && !/html|xml|text\/plain/i.test(type)) {

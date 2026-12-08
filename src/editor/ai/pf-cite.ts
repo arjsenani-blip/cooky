@@ -32,6 +32,7 @@ import { showToast } from '../toast.js';
 import { promptForText } from '../text-prompt.js';
 import { showConfirm } from '../confirm-dialog.js';
 import { researchApi } from '../host/electron-host.js';
+import { promptManualCite } from './cite-manual-form.js';
 import { ensureTagAboveCite } from '../ribbon-commands.js';
 import {
   buildCiteTransaction,
@@ -139,6 +140,35 @@ function ldNames(v: unknown): string[] {
   return [];
 }
 
+const MONTH = /^(?:January|February|March|April|May|June|July|August|September|October|November|December|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?)$/;
+
+/** Authors from a "By Jane Smith and John Doe" line, [] when there's none.
+ *  Reads capitalized words after "By" and stops at the first that can't
+ *  be part of a name (a date, "Updated", a sentence's end). */
+export function bylineAuthors(text: string): string[] {
+  const m = /\bBy\s+(.{0,200})/u.exec(text);
+  if (!m) return [];
+  const names: string[] = [];
+  let cur: string[] = [];
+  const close = () => {
+    if (cur.length >= 2 && cur.length <= 4) names.push(cur.join(' '));
+    cur = [];
+  };
+  for (const tok of m[1]!.split(/\s+/)) {
+    const word = tok.replace(/[,;|]+$/, '');
+    if (/^(?:and|&)$/i.test(word)) {
+      close();
+      continue;
+    }
+    if (!/^[A-Z][\p{L}.'’-]*$/u.test(word) || BYLINE_STOP.test(word) || MONTH.test(word) || /\p{Ll}{2}\.$/u.test(word)) break;
+    cur.push(word);
+    if (cur.length > 4) return names;
+    if (tok !== word) close(); // a comma ends a name
+  }
+  close();
+  return names;
+}
+
 /** Read citation metadata out of a fetched page. Pure (DOMParser only). */
 export function extractPageMetadata(html: string, url: string): PageMeta {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -161,7 +191,7 @@ export function extractPageMetadata(html: string, url: string): PageMeta {
   });
   const ldFirst = (key: string): unknown => ld.find((o) => o[key] != null)?.[key];
 
-  const authors = uniq([
+  let authors = uniq([
     ...meta('citation_author', 'dc.creator', 'dcterms.creator'),
     ...ldNames(ldFirst('author')),
     ...meta('author', 'article:author', 'parsely-author', 'sailthru.author').flatMap(splitAuthors),
@@ -247,6 +277,12 @@ export function extractPageMetadata(html: string, url: string): PageMeta {
   const excerpt = fullText.slice(0, 2500);
   // Article-end bios ("Jane Smith is a senior fellow at …") live in the tail.
   const tail = fullText.slice(-2500);
+
+  // No author in the markup: a plain "By Jane Smith" line in the byline or page top.
+  if (authors.length === 0) {
+    const fromByline = bylineAuthors(bylineText);
+    authors = fromByline.length > 0 ? fromByline : bylineAuthors(topText);
+  }
 
   return {
     url, title, publication, authors, published, description, bylineText, excerpt,
@@ -724,13 +760,25 @@ async function searchQualificationsInner(
   return found.find(Boolean) ?? '';
 }
 
+/** The Wayback Machine's latest copy of a page the site itself won't
+ *  serve (paywalls, bot walls, dead links); null when it has none. */
+async function readArchived(url: string): Promise<PageMeta | null> {
+  const research = researchApi();
+  if (!research) return null;
+  // `id_` asks for the page as captured, without the archive's own toolbar.
+  const saved = await research.fetchPage(`https://web.archive.org/web/2id_/${url}`);
+  if (!saved.ok) return null;
+  const meta = extractPageMetadata(saved.html, url);
+  return meta.title || meta.authors.length > 0 ? meta : null;
+}
+
 /** Read the article, then — when the plain download is blocked or leaves
  *  the author or their credentials missing — open it in the hidden
  *  background browser (scripts run, the page scrolls to its end) and read
  *  that rendering too. Author profile pages get the same two-step read. */
-async function gatherMeta(url: string): Promise<{ meta: PageMeta; quals: string[] }> {
+async function gatherMeta(url: string): Promise<{ meta: PageMeta; quals: string[]; readError?: string }> {
   const research = researchApi();
-  if (!research) return { meta: emptyMeta(url), quals: [] };
+  if (!research) return { meta: emptyMeta(url), quals: [], readError: 'reading pages needs the desktop app' };
   const needsMore = (m: PageMeta) => m.authors.length === 0 || !m.published;
 
   const page = await research.fetchPage(url);
@@ -776,12 +824,16 @@ async function gatherMeta(url: string): Promise<{ meta: PageMeta; quals: string[
         if (!quals[i]) void searchFor(a, i);
       });
     } else if (!page.ok) {
-      showToast(`Couldn’t read the page (${rendered.error}).`, { durationMs: 3000 });
-      return { meta, quals };
+      const saved = await readArchived(url);
+      if (!saved) return { meta, quals, readError: rendered.error };
+      meta = saved;
+      quals = qualificationsFor(meta);
     }
   } else if (!page.ok) {
-    showToast(`Couldn’t read the page (${page.error}).`, { durationMs: 3000 });
-    return { meta, quals };
+    const saved = await readArchived(url);
+    if (!saved) return { meta, quals, readError: page.error };
+    meta = saved;
+    quals = qualificationsFor(meta);
   }
 
   // Author profile pages, all at once (plain downloads — the web searches
@@ -840,6 +892,19 @@ function linkTarget(view: EditorView): { from: number; to: number; text: string 
   return { from: $p.start(), to: $p.end(), text: $p.parent.textContent };
 }
 
+/** Why the fill-in form is up, in one line. */
+export function manualReason(meta: PageMeta, quals: readonly string[], readError?: string): string {
+  if (readError) return `Margin couldn’t read the page (${readError.replace(/\.$/, '')}). Type the cite in and Margin formats it.`;
+  const missing = [
+    meta.authors.length === 0 && 'the author',
+    meta.authors.length > 0 && quals.some((q) => !q) && 'qualifications',
+    !meta.title && 'the title',
+    !parseDate(meta.published) && 'the date',
+  ].filter(Boolean) as string[];
+  const list = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}` : missing[0] ?? 'everything';
+  return `Margin read the page but couldn’t find ${list}. Fill in what’s missing.`;
+}
+
 /** Create PF Cite: from the link under the caret / in the selection, or
  *  (none there) from a link the user pastes into the prompt — then the
  *  cite goes in at the caret. */
@@ -870,9 +935,11 @@ export async function runPfCreateCite(view: EditorView): Promise<void> {
   const activity = new AiActivity(view, { from: target!.from, to: target!.to }, 'selection');
   activity.start();
   try {
-    const { meta, quals } = await gatherMeta(url);
+    let { meta, quals, readError } = await gatherMeta(url);
     let result: AiCiteResult | null = null;
-    if (!citeIsComplete(meta, quals) && aiConfigured()) {
+    // A page that couldn't be read goes straight to the form: Claude
+    // would only be guessing from the link.
+    if (!readError && !citeIsComplete(meta, quals) && aiConfigured()) {
       // Something's missing — hand Claude everything found so far.
       try {
         const found = meta.authors.map((a, i) => `${a}: ${quals[i] || '(not found)'}`).join('; ');
@@ -890,6 +957,11 @@ export async function runPfCreateCite(view: EditorView): Promise<void> {
       } catch (e) {
         aiFailureNotice('Create PF Cite', e);
       }
+    }
+    if (!result && !citeIsComplete(meta, quals)) {
+      const manual = await promptManualCite(meta, quals, manualReason(meta, quals, readError));
+      if (!manual) return;
+      ({ meta, quals } = manual);
     }
     result = withCiteSignature(result ?? formatPfCite(meta, new Date(), quals));
     const region = lease.region();

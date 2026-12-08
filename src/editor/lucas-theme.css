@@ -160,6 +160,10 @@ body {
 }
 body.pmd-nav-hidden,
 html.pmd-home-active body { --lb-left-chrome: 0px; }
+/* The mobile shell has no desktop sidebar; its own left edge is 0, or the 260px rail on tablets. */
+body.pmd-mobile { --lb-left-chrome: 0px; }
+body.pmd-mobile-tablet { --lb-left-chrome: 260px; }
+body.pmd-mobile-tablet.pmd-mobile-rail-collapsed { --lb-left-chrome: 0px; }
 body.lb-dock-open { --lb-right-chrome: var(--lb-dock-width); }
 
 /* The document: a white sheet with one hairline. `html body` out-ranks
@@ -1432,3 +1436,12 @@ body.lb-page-view :is(#editor, .pmd-pane-editor) .ProseMirror {
 .lb-side .pmd-nav-list:has(> .pmd-nav-item:nth-of-type(25)) .pmd-nav-item { padding-top: 0; padding-bottom: 0; font-size: 13px; }
 /* The outline wrapper takes the space left between the tools and the footer, and the list scrolls inside it, so a long outline never pushes the word count off screen. */
 .lb-side > #nav-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* All four tools on one line: smaller words, spread across the row. */
+/* Flex, not a grid: one line at normal widths, wraps only in the narrowest sidebar or when Cut shows. */
+.lb-tools { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 6px; row-gap: 2px; }
+.lb-tools .lb-side-tool { font-size: 12px; padding: 0 2px; white-space: nowrap; }
+/* Active keys glow a little above as well as below. */
+.lb-keys button.lb-on,
+:root[data-theme="dark"] .lb-keys button.lb-on {
+  box-shadow: 0 -3px 9px -3px rgba(var(--lb-accent-rgb), 0.55), 0 6px 14px -4px rgba(var(--lb-accent-rgb), 0.75), 0 2px 4px -1px rgba(var(--lb-accent-rgb), 0.5);
+}
