@@ -45,6 +45,7 @@ import {
 } from './card-cutter-port.js';
 import { showConfirm } from './confirm-dialog.js';
 import { isAnyOverlayOpen } from './overlay-stack.js';
+import { platformKeys } from './ribbon-commands.js';
 
 const READ_TIME_PRESETS = [8, 12, 20, 30];
 
@@ -294,7 +295,7 @@ export async function openCutLaunchSheet(view: EditorView, targetCardId?: string
   go.className = 'pmd-text-prompt-ok';
   go.textContent = highlightOnly ? 'Highlight' : 'Cut';
   go.dataset['label'] = go.textContent;
-  go.title = '⌘↩';
+  go.title = platformKeys('⌘↩');
   go.addEventListener('click', () => {
     void onGo();
   });
@@ -739,7 +740,7 @@ function openHighlightDownSheet(view: EditorView, target: FocusedCard): void {
   go.type = 'button';
   go.className = 'pmd-text-prompt-ok';
   go.textContent = 'Refine';
-  go.title = '⌘↩';
+  go.title = platformKeys('⌘↩');
   go.addEventListener('click', run);
   buttons.appendChild(go);
   dialog.appendChild(buttons);

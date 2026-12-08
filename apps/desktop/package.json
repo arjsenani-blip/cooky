@@ -1,6 +1,6 @@
 {
   "name": "@cardmirror/desktop",
-  "version": "1.15.0",
+  "version": "1.15.2",
   "description": "Margin — built on CardMirror (Electron desktop wrapper)",
   "author": "Anthony Trufanov",
   "homepage": "https://github.com/ant981228/cardmirror",
@@ -151,7 +151,20 @@
         "libxcrypt-compat"
       ]
     },
-    "afterSign": "scripts/sign-mac.js"
+    "afterSign": "scripts/sign-mac.js",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "arjsenani-blip",
+        "repo": "cooky"
+      }
+    ],
+    "nsis": {
+      "artifactName": "Margin-Setup.exe"
+    },
+    "dmg": {
+      "artifactName": "Margin-universal.dmg"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.3",

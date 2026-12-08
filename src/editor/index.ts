@@ -354,6 +354,7 @@ import {
   type RibbonContext,
   type AnyCommandId,
   type RibbonCommandId,
+  platformKeys,
 } from './ribbon-commands.js';
 import { openWordCount } from './word-count-ui.js';
 import { wireColorPanel } from './color-panel.js';
@@ -410,8 +411,8 @@ setSaveHealListener(({ error, healed }) => {
     severity: healed ? 'warning' : 'error',
     title: healed ? 'Document repaired while saving' : 'Document damaged — repair failed',
     body: healed
-      ? 'CardMirror repaired invalid document structure while saving. Please report this — it means a bug corrupted the document in memory. Reopening the document clears the condition.'
-      : 'CardMirror found invalid document structure it could not repair while saving. Please report this.',
+      ? 'Margin repaired invalid document structure while saving. Please report this — it means a bug corrupted the document in memory. Reopening the document clears the condition.'
+      : 'Margin found invalid document structure it could not repair while saving. Please report this.',
     key: `save-heal:${healed}`,
   });
 });
@@ -434,6 +435,8 @@ const syncCutBtn = (): void => {
 };
 syncCutBtn();
 settings.subscribe(syncCutBtn);
+// The page's tooltips are written with Mac glyphs; spell them Ctrl+/Alt+ on Windows and Linux.
+for (const el of document.querySelectorAll<HTMLElement>('[title]')) el.title = platformKeys(el.title);
 for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-lb-command]')) {
   btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the editor's selection
   btn.addEventListener('click', () => {
@@ -5565,18 +5568,18 @@ function makeStarterDoc(): PMNode {
     // Section 1: Try it
     n['hat']!.create({ id: newHeadingId() }, schema.text('1. Open your own files')),
     paraText(
-      'Click 📂 in the ribbon to open a real Verbatim file. CardMirror renders its styles and structure faithfully; Save As (💾, or Mod-Shift-S) writes back a Verbatim-native .docx.',
+      'Click 📂 in the ribbon to open a real Verbatim file. Margin renders its styles and structure faithfully; Save As (💾, or Mod-Shift-S) writes back a Verbatim-native .docx.',
     ),
     blank(),
     paraText(
-      'CardMirror keeps crash-recovery journals of unsaved work, but save early anyway — a real .docx on disk is what Verbatim and your teammates can open.',
+      'Margin keeps crash-recovery journals of unsaved work, but save early anyway — a real .docx on disk is what Verbatim and your teammates can open.',
     ),
     blank(),
 
     // Section 2: Structural styles
     n['hat']!.create({ id: newHeadingId() }, schema.text('2. Structural styles')),
     paraText(
-      'CardMirror uses Verbatim\'s four heading levels — Pocket, Hat, Block, Tag — plus Analytics and Undertags. Each has a function key (rebindable in Settings → Keyboard shortcuts):',
+      'Margin uses Verbatim\'s four heading levels — Pocket, Hat, Block, Tag — plus Analytics and Undertags. Each has a function key (rebindable in Settings → Keyboard shortcuts):',
     ),
     blank(),
     paraIndented('F4 = Pocket'),
@@ -5674,18 +5677,18 @@ function makeStarterDoc(): PMNode {
     // Section 6: Learn
     n['hat']!.create({ id: newHeadingId() }, schema.text('6. Study your evidence')),
     paraText(
-      'CardMirror can turn evidence into spaced-repetition flashcards. They live only on your machine — they never travel with a .docx you share. Select some text and use Create Flashcard to anchor a question-and-answer or cloze card to it; anchored cards show up in the comments column beside the text they came from.',
+      'Margin can turn evidence into spaced-repetition flashcards. They live only on your machine — they never travel with a .docx you share. Select some text and use Create Flashcard to anchor a question-and-answer or cloze card to it; anchored cards show up in the comments column beside the text they came from.',
     ),
     blank(),
     paraText(
-      'The Home screen\'s Learn section runs your due reviews. With AI features on, CardMirror can draft cards for you too.',
+      'The Home screen\'s Learn section runs your due reviews. With AI features on, Margin can draft cards for you too.',
     ),
     blank(),
 
     // Section 7: Collaboration
     n['hat']!.create({ id: newHeadingId() }, schema.text('7. Share and co-edit')),
     paraText(
-      'In the desktop app, CardMirror machines can send cards to each other and co-edit documents live — both end-to-end encrypted. Turn on Enable collaboration in ⚙ → Collaboration to get your pairing code and the Send / Receive pills, then swap codes with teammates to send cards straight to their machines.',
+      'In the desktop app, Margin machines can send cards to each other and co-edit documents live — both end-to-end encrypted. Turn on Enable collaboration in ⚙ → Collaboration to get your pairing code and the Send / Receive pills, then swap codes with teammates to send cards straight to their machines.',
     ),
     blank(),
     paraText(
@@ -5738,13 +5741,13 @@ function makeMobileStarterDoc(): PMNode {
   return n['doc']!.createChecked(null, [
     n['pocket']!.create({ id: newHeadingId() }, schema.text('Welcome to Margin')),
     paraText(
-      'This is the mobile view — a quick way to read, navigate, and lightly edit your debate files. It opens and saves the same Word .docx files as Verbatim and the CardMirror desktop app.',
+      'This is the mobile view — a quick way to read, navigate, and lightly edit your debate files. It opens and saves the same Word .docx files as Verbatim and the Margin desktop app.',
     ),
     blank(),
 
     n['hat']!.create({ id: newHeadingId() }, schema.text('1. Open a file')),
     paraText(
-      'Tap ⋮ (top-right) to open a Verbatim or CardMirror file, or start a new one. The mobile view is built for reading and light edits, not building a document from scratch — to write a new doc, switch to the desktop layout from the same ⋮ menu ("Use desktop layout"). Saving writes back the same Word format either way.',
+      'Tap ⋮ (top-right) to open a Verbatim or Margin file, or start a new one. The mobile view is built for reading and light edits, not building a document from scratch — to write a new doc, switch to the desktop layout from the same ⋮ menu ("Use desktop layout"). Saving writes back the same Word format either way.',
     ),
     blank(),
 
@@ -5763,7 +5766,7 @@ function makeMobileStarterDoc(): PMNode {
 
     n['hat']!.create({ id: newHeadingId() }, schema.text('4. Cutting and full editing live on the desktop')),
     paraText(
-      'The mobile view is built for reading, navigating, and quick fixes. For cutting cards, structural edits, and the full keyboard workflow, open the same file in the CardMirror desktop app — it is the same document.',
+      'The mobile view is built for reading, navigating, and quick fixes. For cutting cards, structural edits, and the full keyboard workflow, open the same file in the Margin desktop app — it is the same document.',
     ),
   ]);
 }
@@ -6854,9 +6857,9 @@ function bytesLookLikeDocx(bytes: Uint8Array): boolean {
  *  recognized" or the first filter; users can swap to "Word only"
  *  if they want to narrow). */
 const OPEN_FILE_FILTERS = [
-  { name: 'CardMirror, Word, or recovery journal', extensions: ['cmir', 'cmir-journal', 'docx'] },
-  { name: 'CardMirror native (.cmir)', extensions: ['cmir'] },
-  { name: 'CardMirror recovery journal (.cmir-journal)', extensions: ['cmir-journal'] },
+  { name: 'Margin, Word, or recovery journal', extensions: ['cmir', 'cmir-journal', 'docx'] },
+  { name: 'Margin native (.cmir)', extensions: ['cmir'] },
+  { name: 'Margin recovery journal (.cmir-journal)', extensions: ['cmir-journal'] },
   { name: 'Microsoft Word (.docx)', extensions: ['docx'] },
 ];
 
@@ -6933,7 +6936,7 @@ async function resolveOpenedFile(
  *  format radio the user picked. */
 function saveFiltersForFormat(format: 'cmir' | 'docx'): { name: string; extensions: string[] }[] {
   if (format === 'cmir') {
-    return [{ name: 'CardMirror native (.cmir)', extensions: ['cmir'] }];
+    return [{ name: 'Margin native (.cmir)', extensions: ['cmir'] }];
   }
   return [{ name: 'Microsoft Word (.docx)', extensions: ['docx'] }];
 }
@@ -7394,7 +7397,7 @@ const homeCallbacks: HomeScreenCallbacks = {
         /* openPath API absent (old preload / web) — skip the cross-window guard */
       }
       if (liveElsewhere) {
-        showToast('That session is already open in another CardMirror window.');
+        showToast('That session is already open in another Margin window.');
         return;
       }
       homeScreen.hide();
@@ -8444,7 +8447,7 @@ async function confirmDocxDropsLiveLinks(): Promise<boolean> {
       `This document contains ${what}. Word (.docx) files can't hold live links, ` +
       `so saving to .docx flattens ${them} to plain cards — the content stays, but the ` +
       `link to the source is dropped and won't come back when you reopen the .docx. ` +
-      `Save as CardMirror (.cmir) instead to keep ${them} live.`,
+      `Save as Margin (.cmir) instead to keep ${them} live.`,
     confirmLabel: 'Save to Word anyway',
     cancelLabel: 'Cancel',
   });
@@ -10744,7 +10747,7 @@ async function initSingleDocBoot(): Promise<void> {
     if (electron) {
       migrateAutoUpdateOptOut(() => {
         showToast(
-          'CardMirror now checks for updates automatically. You can turn this off — or pause it for a tournament — in Settings → General → About this install.',
+          'Margin now checks for updates automatically. You can turn this off — or pause it for a tournament — in Settings → General → About this install.',
         );
       });
     }
@@ -10992,8 +10995,8 @@ async function handleModeSwitchInner(newValue: boolean): Promise<void> {
   let message: string;
   if (newValue) {
     message = electron
-      ? 'Any other open CardMirror windows will close, and every open document will reopen as a pane in this window.'
-      : 'Every open document will move into a pane in this window. Your other CardMirror windows will ask you to close them.';
+      ? 'Any other open Margin windows will close, and every open document will reopen as a pane in this window.'
+      : 'Every open document will move into a pane in this window. Your other Margin windows will ask you to close them.';
   } else {
     message = electron
       ? 'The editor will reload and your open documents will each reopen in their own window.'
@@ -11391,7 +11394,7 @@ async function saveRecoveryEntry(entry: JournalEntry): Promise<boolean> {
     const bytes = await reserializeJournalAs(entry, choice.format);
     const filters =
       choice.format === 'cmir'
-        ? [{ name: 'CardMirror native (.cmir)', extensions: ['cmir'] }]
+        ? [{ name: 'Margin native (.cmir)', extensions: ['cmir'] }]
         : [{ name: 'Microsoft Word (.docx)', extensions: ['docx'] }];
     const result = await host.saveAs(choice.filename, bytes, {
       filters,

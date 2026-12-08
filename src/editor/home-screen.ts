@@ -51,6 +51,7 @@ import {
 import { endRoomOnRelay } from './collab/collab-relay.js';
 import { promptForRouteChoice } from './text-prompt.js';
 import { showToast } from './toast.js';
+import { platformKeys } from './ribbon-commands.js';
 
 export interface HomeScreenCallbacks {
   newDoc: () => void;
@@ -501,7 +502,7 @@ class HomeScreen {
       d.textContent = sub;
       const k = document.createElement('kbd');
       k.className = 'lb-tile-keys';
-      k.textContent = keys;
+      k.textContent = platformKeys(keys);
       btn.append(glyph, t, d, k);
       btn.addEventListener('click', () => {
         this.hide();

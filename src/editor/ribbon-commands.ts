@@ -7569,6 +7569,14 @@ export function ribbonCommandForKey(
  * Substitutes the platform's modifier for "Mod-" and pretty-prints
  * the separator.
  */
+/** Shortcut text written with Mac glyphs (⌘⌥⇧↩), spelled the PC way off a Mac. */
+export function platformKeys(text: string): string {
+  if (typeof navigator !== 'undefined' && /mac/i.test(navigator.platform ?? '')) return text;
+  return text
+    .replace(/⌘/g, 'Ctrl+').replace(/⌃/g, 'Ctrl+').replace(/⌥/g, 'Alt+').replace(/⇧/g, 'Shift+')
+    .replace(/↩/g, 'Enter');
+}
+
 export function formatKeyForDisplay(key: string): string {
   if (!key) return '';
   const isMac =
