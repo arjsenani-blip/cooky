@@ -1623,9 +1623,8 @@ export interface Settings {
   accentColor: string;
   /** The first-launch welcome (name + debate tag) has been completed. */
   onboarded: boolean;
-  /** Startup splash animation, and its chime. */
+  /** Startup splash animation. */
   startupAnimation: boolean;
-  startupSound: boolean;
   /** Translator backend. `'auto'` uses the AI provider when AI features
    *  are ready, otherwise MyMemory. `'mymemory'` (no key, works with AI
    *  off), `'anthropic'` (the AI-provider backend — follows the Comments
@@ -2100,7 +2099,6 @@ const DEFAULTS: Settings = {
   accentColor: '#2383e2',
   onboarded: false,
   startupAnimation: true,
-  startupSound: true,
   translationProvider: 'auto',
   translationTargetLang: 'en',
   translationSourceLang: 'auto',
@@ -2402,16 +2400,6 @@ export const SETTING_METADATA: SettingMeta[] = [
     category: 'general',
     section: 'Margin',
     aliases: ['splash', 'intro', 'launch animation'],
-  },
-  {
-    key: 'startupSound',
-    label: 'Startup sound',
-    description: 'Play the chime with the startup animation.',
-    kind: 'toggle',
-    category: 'general',
-    section: 'Margin',
-    dependsOn: 'startupAnimation',
-    aliases: ['chime', 'launch sound'],
   },
   {
     key: 'caselistSlug',
@@ -5432,7 +5420,6 @@ function sanitize(s: Settings): Settings {
         ? s.accentColor.toLowerCase()
         : DEFAULTS.accentColor,
     startupAnimation: s.startupAnimation !== false,
-    startupSound: s.startupSound !== false,
     caselistSlug:
       typeof s.caselistSlug === 'string' && /^[\w-]{0,40}$/.test(s.caselistSlug.trim())
         ? s.caselistSlug.trim()

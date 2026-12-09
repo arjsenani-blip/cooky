@@ -1597,6 +1597,10 @@ function paragraphToNode(para: ParaInfo): PMNode | null {
   const isHeading = ['pocket', 'hat', 'block', 'tag', 'analytic'].includes(effectiveType);
   const baseAttrs = isHeading ? attrsForHeading(para.headingId) : {};
   const attrs: Record<string, unknown> = { ...baseAttrs };
+  if (effectiveType === 'doc_tab') {
+    attrs['id'] = newHeadingId();
+    attrs['level'] = Number(para.pStyle?.slice(-1)) || 1;
+  }
   // Every paragraph-like textblock kind carries the indent + spacing
   // round-trip attrs.
   if (para.indent > 0) attrs['indent'] = para.indent;

@@ -16568,3 +16568,29 @@ body.pmd-multi-doc #collab-chip {
   pointer-events: none;
   z-index: 4;
 }
+
+/* Document tabs (doc-tabs.ts): only the caret's tab shows; its title
+   leads the page like a Google Docs tab heading. */
+.pmd-tab-hidden { display: none !important; }
+.pmd-doc-tab {
+  font-size: 1.6em;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0.25rem 0 1rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--pmd-c-rule, rgba(127, 127, 127, 0.3));
+}
+.pmd-doc-tab[data-level="2"] { font-size: 1.4em; }
+.pmd-doc-tab[data-level="3"] { font-size: 1.25em; }
+
+.pmd-nav-tabs { padding: 4px 8px 6px; border-bottom: 1px solid var(--pmd-c-rule, rgba(127,127,127,0.25)); }
+.pmd-nav-tabs-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
+.pmd-nav-tab-list { list-style: none; margin: 2px 0 0; padding: 0; }
+.pmd-nav-tab { display: flex; align-items: center; gap: 2px; border-radius: 6px; min-width: 0; }
+.pmd-nav-tab-active { background: rgba(var(--lb-accent-rgb, 70,110,220), 0.14); }
+.pmd-nav-tab-name { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 3px 4px; font: inherit; font-size: 13px; color: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmd-nav-tab-active .pmd-nav-tab-name { font-weight: 600; }
+.pmd-nav-tab-btn { flex-shrink: 0; background: none; border: 0; padding: 0 5px; font: inherit; font-size: 14px; line-height: 20px; color: inherit; opacity: 0.55; cursor: pointer; border-radius: 4px; }
+.pmd-nav-tab-btn:hover, .pmd-nav-tab-btn:focus-visible { opacity: 1; background: rgba(127,127,127,0.15); }
+.pmd-nav-tab .pmd-nav-tab-btn { visibility: hidden; }
+.pmd-nav-tab:hover .pmd-nav-tab-btn, .pmd-nav-tab:focus-within .pmd-nav-tab-btn { visibility: visible; }

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>intro</title>
+<!--
+  Desktop launch intro, after Arc's first run: this page fills a transparent,
+  frameless window over the whole display (main.ts → showLaunchIntro). The
+  screen fades to black, a card gets cut in the middle of it (the margin rule
+  draws down, three lines write in, a highlighter swipes one, an underline
+  marks another), the page folds into the mark, the name lands, then the dark
+  lifts off the app. Talks to main.ts through document.title only:
+  "reveal" = show the Margin window now; window.close() = done.
+  startup.mp3 is the lofi bed under it (settings key startupSound: false mutes it).
+  The web build plays an in-window version of this (index.html + lucas-theme.css).
+-->
+<style>
+  :root {
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ink: #f1efe9;
+    --line: rgba(241, 239, 233, 0.18);
+    --hl: #a35cff;
+    --blue: #5b7bff;
+    --rule: #ff6a5c;
+    --font: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; cursor: default; user-select: none; }
+  body { font-family: var(--font); -webkit-font-smoothing: antialiased; }
+
+  /* The dark: the whole screen goes under, then a slow glow breathes in the middle. */
+  .dim {
+    position: fixed; inset: 0; overflow: hidden;
+    background: rgba(10, 10, 26, 0.78); /* see-through, so the desktop still shows faintly */
+    opacity: 0;
+    animation: in 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  /* A little film grain over the colour, so the gradients don't look plastic. */
+  .dim::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.32;
+  }
+  /* Three colour clouds (blue, violet, coral) drifting and swelling past each other. */
+  .blob {
+    position: absolute; width: 80vmax; height: 80vmax; left: 50%; top: 50%;
+    margin: -40vmax 0 0 -40vmax; border-radius: 50%;
+    mix-blend-mode: screen; will-change: transform;
+  }
+  .b1 { background: radial-gradient(circle, rgba(70, 110, 255, 0.62), transparent 62%); animation: flow1 11s ease-in-out infinite alternate; }
+  .b2 { background: radial-gradient(circle, rgba(170, 84, 255, 0.55), transparent 62%); animation: flow2 13s ease-in-out infinite alternate; }
+  .b3 { background: radial-gradient(circle, rgba(255, 96, 110, 0.5), transparent 62%); animation: flow3 9s ease-in-out infinite alternate; }
+  @keyframes flow1 { 0% { transform: translate(-38vw, -30vh) scale(1); } 50% { transform: translate(-6vw, 10vh) scale(1.25); } 100% { transform: translate(24vw, -22vh) scale(0.9); } }
+  @keyframes flow2 { 0% { transform: translate(34vw, -28vh) scale(0.9); } 50% { transform: translate(8vw, 22vh) scale(1.2); } 100% { transform: translate(-30vw, 26vh) scale(1.05); } }
+  @keyframes flow3 { 0% { transform: translate(28vw, 34vh) scale(1.1); } 50% { transform: translate(-22vw, 0vh) scale(0.85); } 100% { transform: translate(10vw, -30vh) scale(1.2); } }
+  .glow {
+    position: fixed; left: 50%; top: 50%;
+    width: 900px; height: 900px; margin: -450px 0 0 -450px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(163, 92, 255, 0.16) 0%, rgba(255, 106, 92, 0.08) 35%, transparent 68%);
+    opacity: 0; transform: scale(0.4);
+    animation: glow 3.4s var(--spring) 1.3s forwards, breathe 4s ease-in-out 4.7s infinite;
+  }
+  /* Faint ruled paper across the dark, one line at a time down the screen. */
+  .ruled {
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(to bottom, transparent 0 39px, rgba(120, 160, 255, 0.07) 39px 40px);
+    opacity: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 var(--m, 0%), transparent calc(var(--m, 0%) + 12%));
+    animation: in 1.4s ease 0.7s forwards;
+  }
+  .rule {
+    position: fixed; top: 0; bottom: 0; left: calc(50% - 220px);
+    width: 2px; background: var(--rule);
+    box-shadow: 0 0 18px 2px rgba(255, 106, 92, 0.55);
+    transform: scaleY(0); transform-origin: top;
+    animation: grow-y 1s var(--spring) 0.75s forwards;
+  }
+
+  .stage {
+    position: fixed; inset: 0;
+    display: grid; place-content: center; justify-items: center; gap: 24px;
+  }
+  .hero { display: grid; place-items: center; }
+  .hero > * { grid-area: 1 / 1; }
+
+  .page { display: grid; gap: 18px; width: 300px; animation: fold 0.65s cubic-bezier(0.65, 0, 0.35, 1) 2.95s forwards; }
+  .line {
+    position: relative; height: 11px; border-radius: 6px; background: var(--line);
+    transform: scaleX(0); transform-origin: left;
+    animation: grow-x 0.6s var(--spring) forwards;
+    animation-delay: calc(1.15s + var(--i) * 0.22s);
+  }
+  .line:nth-child(1) { width: 100%; }
+  .line:nth-child(2) { width: 76%; }
+  .line:nth-child(3) { width: 92%; }
+  .line:nth-child(4) { width: 58%; }
+  .hl {
+    position: absolute; inset: -6px -5px; border-radius: 3px;
+    background: var(--hl); opacity: 0.9;
+    box-shadow: 0 0 24px rgba(163, 92, 255, 0.45);
+    transform: scaleX(0) skewX(-12deg); transform-origin: left;
+    animation: swipe 0.5s cubic-bezier(0.5, 0, 0.2, 1) 2.15s forwards;
+  }
+  .ul {
+    position: absolute; left: 0; right: 14%; bottom: -7px; height: 2px;
+    background: var(--ink);
+    transform: scaleX(0); transform-origin: left;
+    animation: grow-x 0.4s ease-out 2.45s forwards;
+  }
+
+  .mark {
+    width: 104px; height: 104px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22.5' fill='%23f4f2ec'/%3E%3Crect x='30' y='22' width='3.4' height='56' rx='1.7' fill='%23ff6a5c'/%3E%3Cg fill='%238d8c88'%3E%3Crect x='42' y='34' width='34' height='4' rx='2'/%3E%3Crect x='42' y='48' width='26' height='4' rx='2'/%3E%3Crect x='42' y='62' width='30' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 0 30px rgba(163, 92, 255, 0.35));
+    opacity: 0; transform: scale(0.5) rotate(-10deg);
+    animation: pop 0.8s var(--pop) 3.1s forwards;
+  }
+  .ring {
+    width: 104px; height: 104px; border-radius: 28px;
+    border: 2px solid var(--hl); opacity: 0;
+    animation: ring 1.3s var(--spring) forwards;
+  }
+  .ring.r1 { animation-delay: 3.3s; }
+  .ring.r2 { animation-delay: 3.5s; border-color: var(--rule); }
+
+  .word { position: relative; display: flex; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .word span {
+    position: relative; display: inline-block;
+    opacity: 0; transform: translateY(16px); filter: blur(10px);
+    animation: focus 0.8s var(--spring) forwards;
+    animation-delay: calc(3.55s + var(--i) * 0.07s);
+  }
+  .word::before {
+    content: ''; position: absolute; left: -7px; right: -7px; bottom: 5px; height: 40%;
+    border-radius: 3px; background: var(--hl); opacity: 0.35;
+    transform: scaleX(0) skewX(-12deg); transform-origin: left;
+    animation: swipe 0.55s cubic-bezier(0.5, 0, 0.2, 1) 4.15s forwards;
+  }
+  .sub { margin-top: -10px; font-size: 15px; color: rgba(241, 239, 233, 0.6); opacity: 0; transform: translateY(6px); animation: rise 0.7s var(--spring) 4.4s forwards; }
+  .by { margin-top: -12px; font-size: 12px; color: rgba(241, 239, 233, 0.45); opacity: 0; animation: rise 0.7s var(--spring) 4.6s forwards; }
+  .skip { position: fixed; bottom: 4vh; left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(241, 239, 233, 0.3); opacity: 0; animation: in 0.6s ease 1.8s forwards; }
+
+  /* Liquid-glass loader: a frosted capsule with a lit top edge, a deep soft
+     shadow, a fake progress bar and a rolling line of card-cutting phrases. */
+  .loader {
+    position: fixed; left: 50%; bottom: 11vh; width: 340px; margin-left: -170px;
+    padding: 14px 18px 16px; border-radius: 22px; box-sizing: border-box;
+    background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(0,0,0,0.25),
+      0 2px 6px rgba(0,0,0,0.35), 0 24px 60px -12px rgba(0,0,0,0.75), 0 0 40px -10px rgba(163,92,255,0.25);
+    opacity: 0; transform: translateY(18px) scale(0.96);
+    animation: rise 0.8s var(--spring) 1.2s forwards;
+  }
+  .loader::before { /* glass sheen sliding across */
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.10) 50%, transparent 65%);
+    background-size: 250% 100%; animation: sheen 2.8s ease-in-out 1.6s infinite;
+  }
+  .loader-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .phrase { position: relative; height: 18px; flex: 1; overflow: hidden; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: 0.01em; }
+  .phrase span { position: absolute; left: 0; top: 0; white-space: nowrap; transition: transform 0.38s var(--spring), opacity 0.38s ease, filter 0.38s ease; }
+  .phrase span.enter { transform: translateY(100%); opacity: 0; filter: blur(4px); }
+  .phrase span.leave { transform: translateY(-100%); opacity: 0; filter: blur(4px); }
+  .pct { font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(241,239,233,0.55); }
+  .track {
+    height: 6px; border-radius: 3px; overflow: hidden;
+    background: rgba(0,0,0,0.35); box-shadow: inset 0 1px 2px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .fill {
+    height: 100%; width: 100%; border-radius: 3px; transform-origin: left; transform: scaleX(0);
+    background: linear-gradient(90deg, var(--blue), var(--hl), var(--rule));
+    box-shadow: 0 0 12px rgba(163,92,255,0.6);
+  }
+  @keyframes sheen { 0% { background-position: 150% 0; } 60%, 100% { background-position: -100% 0; } }
+
+  @keyframes in { to { opacity: 1; } }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  @keyframes grow-x { to { transform: scaleX(1); } }
+  @keyframes grow-y { to { transform: scaleY(1); } }
+  @keyframes swipe { to { transform: scaleX(1) skewX(-12deg); } }
+  @keyframes fold { to { opacity: 0; transform: scale(0.34) rotate(-10deg); filter: blur(4px); } }
+  @keyframes pop { to { opacity: 1; transform: none; } }
+  @keyframes ring { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 0; transform: scale(3.6); } }
+  @keyframes focus { to { opacity: 1; transform: none; filter: blur(0); } }
+  @keyframes glow { to { opacity: 1; transform: scale(1); } }
+  @keyframes breathe { 50% { transform: scale(1.08); opacity: 0.8; } }
+
+  /* Out: the name lifts and the dark opens from the middle onto the app. */
+  /* Exit, in three beats: the loader sinks away, the name drifts forward
+     into a blur, then the colour opens from the middle on a wide soft edge
+     while the clouds swell and the whole veil thins out. */
+  /* loader and skip already run a forwards animation, so they leave by animation too */
+  .out .skip { animation: gone 0.25s ease forwards; }
+  .out .loader { animation: sink 0.45s cubic-bezier(0.4, 0, 1, 1) forwards; }
+  @keyframes gone { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes sink { from { opacity: 1; transform: none; filter: blur(0); } to { opacity: 0; transform: translateY(28px) scale(0.94); filter: blur(6px); } }
+  .out .stage { transition: opacity 0.6s ease 0.08s, transform 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.08s, filter 0.6s ease 0.08s; opacity: 0; transform: scale(1.14); filter: blur(14px); }
+  .out .rule, .out .ruled, .out .glow { transition: opacity 0.45s ease; opacity: 0 !important; }
+  .out .dim {
+    animation: none; opacity: var(--veil, 1);
+    transform: scale(1.1); transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole, -30%), #000 calc(var(--hole, -30%) + 34%));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+    .page, .ring, .ruled, .rule, .loader::before { display: none; }
+    .blob { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="dim"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+  <div class="ruled"></div>
+  <div class="glow"></div>
+  <div class="rule"></div>
+  <div class="stage">
+    <div class="hero">
+      <div class="page">
+        <div class="line" style="--i:0"></div>
+        <div class="line" style="--i:1"><div class="hl"></div></div>
+        <div class="line" style="--i:2"><div class="ul"></div></div>
+        <div class="line" style="--i:3"></div>
+      </div>
+      <div class="ring r1"></div>
+      <div class="ring r2"></div>
+      <div class="mark"></div>
+    </div>
+    <div class="word"><span style="--i:0">M</span><span style="--i:1">a</span><span style="--i:2">r</span><span style="--i:3">g</span><span style="--i:4">i</span><span style="--i:5">n</span></div>
+    <div class="sub">Cut cards · Write cites · Find evidence</div>
+    <div class="by">by arjun</div>
+  </div>
+  <div class="loader" role="progressbar" aria-label="Loading Margin">
+    <div class="loader-row"><div class="phrase"></div><div class="pct">0%</div></div>
+    <div class="track"><div class="fill"></div></div>
+  </div>
+  <div class="skip">Press any key to skip</div>
+<script>
+  (function () {
+    var s = {};
+    try { s = JSON.parse(localStorage.getItem('pmd-settings') || '{}') || {}; } catch (e) {}
+    // Startup animation off: hand straight over to the app.
+    if (s.startupAnimation === false) { document.title = 'reveal'; window.close(); return; }
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The lofi bed: starts with the dark, fades out as the dark lifts.
+    var audio = s.startupSound === false ? null : new Audio('startup.mp3');
+    if (audio) { audio.volume = 0.85; audio.play().catch(function () {}); }
+    var root = document.documentElement;
+    var done = false;
+    // Paint the ruled paper down the screen in step with the margin rule.
+    var t0 = performance.now();
+    (function paper() {
+      var m = Math.min(100, Math.max(0, (performance.now() - t0 - 700) / 12));
+      root.style.setProperty('--m', m + '%');
+      if (m < 100 && !done) requestAnimationFrame(paper);
+    })();
+    function finish() {
+      if (done) return;
+      done = true;
+      document.title = 'reveal';
+      root.classList.add('out');
+      var start = performance.now();
+      var dur = reduced ? 250 : 1400, lag = reduced ? 0 : 160;
+      (function open() {
+        var t = Math.min(1, Math.max(0, (performance.now() - start - lag) / dur));
+        var e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        root.style.setProperty('--hole', (-30 + e * 140) + '%');
+        root.style.setProperty('--veil', String(1 - Math.max(0, (e - 0.55) / 0.45)));
+        if (audio) audio.volume = 0.85 * (1 - e);
+        if (t < 1) requestAnimationFrame(open); else window.close();
+      })();
+    }
+    // Fake loading: a bar that hesitates like a real one, under rolling phrases.
+    var PHRASES = ['Pulling Cards','Cutting Cards','Cutting Evidence','Trimming Text','Pasting Source','Grabbing Full Text','Fetching Cites','Reading Ahead','Underlining Warrants','Highlighting Tags','Bolding Key Words','Shrinking Pocket Text','Marking Cards','Bracketing Words','Trimming Underline','Writing Tags','Tagging Cards','Formatting Cites','Citing Authors','Checking Quals','Dating Evidence','Fixing Cites','Stripping Footnotes','Cleaning Paste','Stacking Cards','Sorting Blocks','Building Blocks','Assembling Case','Ordering Cards','Filing Evidence','Packing Tub','Loading Tub','Building Speech Doc','Compiling Case','Pocketing Cards','Adding Analytics','Collapsing Headings','Nesting Hats','Spreading Cards','Flowing Evidence','Extending Warrants','Finding Links','Calculating Impacts','Checking Uniqueness','Sharpening Warrants','Cross-Applying Cards','Prepping Blocks','Stealing Prep','Flashing Evidence','Emailing Doc'];
+    for (var i = PHRASES.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = PHRASES[i]; PHRASES[i] = PHRASES[j]; PHRASES[j] = t; }
+    var phraseEl = document.querySelector('.phrase'), pctEl = document.querySelector('.pct'), fillEl = document.querySelector('.fill');
+    var LOAD_FROM = 1300, LOAD_TO = 7200, pi = 0;
+    function nextPhrase(text) {
+      var old = phraseEl.firstChild;
+      var el = document.createElement('span');
+      el.textContent = text + '…'; el.className = 'enter';
+      phraseEl.appendChild(el);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { el.className = ''; }); });
+      if (old) { old.className = 'leave'; setTimeout(function () { old.remove(); }, 400); }
+    }
+    nextPhrase(PHRASES[pi++]);
+    var phraseTimer = setInterval(function () { if (!done) nextPhrase(PHRASES[pi++ % PHRASES.length]); }, 850);
+    // Progress in steps: quick runs and little stalls, landing on 100.
+    (function load() {
+      var t = Math.min(1, Math.max(0, (performance.now() - t0 - LOAD_FROM) / (LOAD_TO - LOAD_FROM)));
+      var p = t + 0.035 * Math.sin(t * Math.PI * 7) * (1 - t);
+      p = Math.min(1, Math.max(0, p));
+      fillEl.style.transform = 'scaleX(' + p + ')';
+      pctEl.textContent = Math.round(p * 100) + '%';
+      if (t < 1 && !done) requestAnimationFrame(load);
+      else { clearInterval(phraseTimer); nextPhrase('Ready'); }
+    })();
+    addEventListener('keydown', finish, true);
+    addEventListener('pointerdown', finish, true);
+    setTimeout(finish, reduced ? 900 : 7600);
+  })();
+</script>
+</body>
+</html>

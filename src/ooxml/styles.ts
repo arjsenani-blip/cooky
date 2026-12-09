@@ -325,6 +325,33 @@ export function canonicalStylesXml(defaultFont = 'Calibri'): string {
       <w:sz w:val="26"/>
     </w:rPr>
   </w:style>
+  <w:style w:type="paragraph" w:customStyle="1" w:styleId="MarginTab1">
+    <w:name w:val="Margin Tab"/>
+    <w:basedOn w:val="Normal"/>
+    <w:next w:val="Normal"/>
+    <w:uiPriority w:val="9"/>
+    <w:qFormat/>
+    <w:pPr><w:keepNext/><w:pageBreakBefore/><w:spacing w:before="240" w:after="120"/></w:pPr>
+    <w:rPr><w:b/><w:sz w:val="40"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:customStyle="1" w:styleId="MarginTab2">
+    <w:name w:val="Margin Subtab"/>
+    <w:basedOn w:val="Normal"/>
+    <w:next w:val="Normal"/>
+    <w:uiPriority w:val="9"/>
+    <w:qFormat/>
+    <w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr>
+    <w:rPr><w:b/><w:sz w:val="34"/></w:rPr>
+  </w:style>
+  <w:style w:type="paragraph" w:customStyle="1" w:styleId="MarginTab3">
+    <w:name w:val="Margin Subtab 2"/>
+    <w:basedOn w:val="Normal"/>
+    <w:next w:val="Normal"/>
+    <w:uiPriority w:val="9"/>
+    <w:qFormat/>
+    <w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr>
+    <w:rPr><w:b/><w:sz w:val="30"/></w:rPr>
+  </w:style>
 </w:styles>`;
 }
 
@@ -364,6 +391,9 @@ export const PSTYLE_TO_NODE: Record<string, string> = {
   Heading4: 'tag',
   Analytic: 'analytic',
   Undertag: 'undertag',
+  MarginTab1: 'doc_tab',
+  MarginTab2: 'doc_tab',
+  MarginTab3: 'doc_tab',
 };
 
 /** Parsed metadata for one `<w:style>` from `word/styles.xml`. */

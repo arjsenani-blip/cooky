@@ -32,7 +32,7 @@
               el.remove();
               document.documentElement.classList.remove('lb-booting');
             }
-          }, 6000);
+          }, 9000);
         } catch (e) {}
       })();
     </script>
@@ -42,8 +42,17 @@
   </head>
   <body>
     <div id="lb-intro" class="lb-intro" aria-hidden="true">
+      <div class="lb-intro-rule"></div>
       <div class="lb-intro-stage">
-        <div class="lb-orb"></div>
+        <div class="lb-intro-hero">
+          <div class="lb-intro-page">
+            <div class="lb-intro-line" style="--i:0"></div>
+            <div class="lb-intro-line" style="--i:1"><div class="lb-intro-hl"></div></div>
+            <div class="lb-intro-line" style="--i:2"><div class="lb-intro-ul"></div></div>
+          </div>
+          <div class="lb-intro-ring"></div>
+          <div class="lb-orb"></div>
+        </div>
         <div class="lb-intro-word"><span style="--i:0">M</span><span style="--i:1">a</span><span style="--i:2">r</span><span style="--i:3">g</span><span style="--i:4">i</span><span style="--i:5">n</span></div>
         <div class="lb-intro-sub">Cut cards · Write cites · Find evidence</div>
         <div class="lb-intro-by">by arjun</div>

@@ -83,6 +83,10 @@ import { isMobileShellActive } from './mobile-plugin.js';
 import { createNumberGlyph, numberingDisplaySig } from './numbering-plugin.js';
 import { computeNumbering } from './numbering.js';
 import { isRightClickContextMenu } from './context-menu-gate.js';
+import {
+  docTabs, activeTabId, selectTab, addTab, deleteTab, DOC_TAB_CHANGE_EVENT,
+} from './doc-tabs.js';
+import { showConfirm } from './confirm-dialog.js';
 
 /** Minimum nav-pane width — must fit the 4 level buttons + the
  *  search and close (×) buttons + row padding; anything narrower clips
@@ -202,6 +206,11 @@ export function installNavResizeHandle(host: HTMLElement): HTMLElement {
 export class NavigationPanel {
   private root: HTMLElement;
   private view: EditorView | null = null;
+  /** Document tab list (doc-tabs.ts), above the outline. */
+  private tabsEl!: HTMLElement;
+  private readonly onTabChange = (): void => {
+    if (this.currentDoc) this.render(this.currentDoc);
+  };
   private readonly readOnly: boolean = false;
   private listEl: HTMLOListElement;
   private emptyEl: HTMLElement;
@@ -558,6 +567,10 @@ export class NavigationPanel {
     this.root.appendChild(header);
     this.updateLevelButtonsActive();
 
+    this.tabsEl = document.createElement('div');
+    this.tabsEl.className = 'pmd-nav-tabs';
+    this.root.appendChild(this.tabsEl);
+
     this.listEl = document.createElement('ol');
     this.listEl.className = 'pmd-nav-list';
     this.root.appendChild(this.listEl);
@@ -627,6 +640,8 @@ export class NavigationPanel {
   }
 
   attach(view: EditorView): void {
+    this.view?.dom.removeEventListener(DOC_TAB_CHANGE_EVENT, this.onTabChange);
+    view.dom.addEventListener(DOC_TAB_CHANGE_EVENT, this.onTabChange);
     this.view = view;
     this.currentDoc = view.state.doc;
     // A new doc opens at the user's configured DEFAULT depth — level
@@ -712,6 +727,7 @@ export class NavigationPanel {
     this.cancelAllPendingRestore();
     this.liEntries.clear();
     this.currentDoc = null;
+    this.view?.dom.removeEventListener(DOC_TAB_CHANGE_EVENT, this.onTabChange);
     this.view = null;
     this.root.remove();
   }
@@ -974,6 +990,7 @@ export class NavigationPanel {
   }
 
   private render(doc: PMNode): void {
+    this.renderTabs(doc);
     this.renderList(doc);
     // The rebuild clears the list — drop slots and the dragged rows' grey
     // included. A rebuild mid-drag is routine in a shared document (every
@@ -1019,8 +1036,91 @@ export class NavigationPanel {
     }
   }
 
+  /** The active tab's range in `doc`, or null when the doc has no tabs. */
+  private activeTabRange(doc: PMNode): { from: number; to: number } | null {
+    const tabs = docTabs(doc);
+    if (!tabs.length) return null;
+    const id = this.view ? activeTabId(this.view.state) : null;
+    return tabs.find((t) => t.id === id) ?? tabs[0]!;
+  }
+
+  /** Google Docs-style tab list: tabs and subtabs, the caret's tab marked.
+   *  Click a tab to show it; + adds a subtab; × deletes the tab. */
+  private renderTabs(doc: PMNode): void {
+    const el = this.tabsEl;
+    el.replaceChildren();
+    const view = this.view;
+    if (!view) return;
+    const tabs = docTabs(doc);
+    const activeId = activeTabId(view.state) ?? tabs[0]?.id;
+    const head = document.createElement('div');
+    head.className = 'pmd-nav-tabs-head';
+    const label = document.createElement('span');
+    label.textContent = 'Tabs';
+    head.appendChild(label);
+    if (!this.readOnly) {
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'pmd-nav-tab-btn';
+      add.textContent = '+';
+      add.title = 'Add tab';
+      add.setAttribute('aria-label', 'Add tab');
+      add.addEventListener('click', () => addTab(view));
+      head.appendChild(add);
+    }
+    el.appendChild(head);
+    if (!tabs.length) return;
+    const list = document.createElement('ul');
+    list.className = 'pmd-nav-tab-list';
+    for (const tab of tabs) {
+      const li = document.createElement('li');
+      li.className = 'pmd-nav-tab' + (tab.id === activeId ? ' pmd-nav-tab-active' : '');
+      li.style.paddingLeft = `${(tab.level - 1) * 14 + 6}px`;
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'pmd-nav-tab-name';
+      name.textContent = tab.title.trim() || 'Untitled tab';
+      name.title = name.textContent;
+      if (tab.id === activeId) name.setAttribute('aria-current', 'page');
+      name.addEventListener('click', () => selectTab(view, tab.id));
+      li.appendChild(name);
+      if (!this.readOnly) {
+        if (tab.level < 3) {
+          const sub = document.createElement('button');
+          sub.type = 'button';
+          sub.className = 'pmd-nav-tab-btn';
+          sub.textContent = '+';
+          sub.title = 'Add subtab';
+          sub.setAttribute('aria-label', `Add subtab to ${name.textContent}`);
+          sub.addEventListener('click', () => addTab(view, tab.id));
+          li.appendChild(sub);
+        }
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'pmd-nav-tab-btn';
+        del.textContent = '×';
+        del.title = 'Delete tab';
+        del.setAttribute('aria-label', `Delete ${name.textContent}`);
+        del.addEventListener('click', () => {
+          void showConfirm({
+            title: `Delete "${name.textContent}"?`,
+            message: 'The tab, its subtabs and everything in them go. Undo brings them back.',
+            confirmLabel: 'Delete',
+            danger: true,
+          }).then((ok) => { if (ok) deleteTab(view, tab.id); });
+        });
+        li.appendChild(del);
+      }
+      list.appendChild(li);
+    }
+    el.appendChild(list);
+  }
+
   private renderList(doc: PMNode): void {
-    const entries = collectOutlineWithWindows(doc);
+    const range = this.activeTabRange(doc);
+    const entries = range
+      ? collectOutlineWithWindows(doc).filter((e) => e.pos >= range.from && e.pos < range.to)
+      : collectOutlineWithWindows(doc);
 
     // Refresh the `lastSeenIds` set so `applyMaxLevelToNewHeadings`
     // (called by the multi-pane shell after cross-view drops) can

@@ -455,6 +455,47 @@ const skipCloseConfirm = new Set<number>();
  *  the app running the way macOS expects. */
 let quitInitiated = false;
 
+/** Arc-style first-launch intro: a transparent, frameless window over the
+ *  whole display (menu bar and Dock too) that dims the screen and plays
+ *  intro.html. The page says "reveal" through its title, which is when the
+ *  app window may show beneath it; it closes itself once the dark has lifted.
+ *  A page that never answers is closed after 9 s. */
+function showLaunchIntro(onReveal: () => void): void {
+  let revealed = false;
+  const handOver = () => {
+    if (revealed) return;
+    revealed = true;
+    onReveal();
+  };
+  const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const intro = new BrowserWindow({
+    ...bounds,
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    enableLargerThanScreen: true,
+    backgroundColor: '#00000000',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' },
+  });
+  intro.setAlwaysOnTop(true, 'screen-saver');
+  intro.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  intro.once('ready-to-show', () => intro.show());
+  intro.on('page-title-updated', (e, title) => {
+    e.preventDefault();
+    if (title === 'reveal') handOver();
+  });
+  intro.on('closed', handOver);
+  intro.webContents.on('did-fail-load', () => { if (!intro.isDestroyed()) intro.close(); });
+  setTimeout(() => { if (!intro.isDestroyed()) intro.close(); }, 11000);
+  if (!app.isPackaged) void intro.loadURL(`${DEV_SERVER_URL}/intro.html`);
+  else void intro.loadFile(path.join(process.resourcesPath, 'renderer', 'intro.html'));
+}
+
 function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
@@ -475,7 +516,6 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
     backgroundColor: '#0a0e14',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      // The startup chime plays before any click.
       autoplayPolicy: 'no-user-gesture-required',
       contextIsolation: true,
       nodeIntegration: false,
@@ -562,22 +602,25 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
   if (firstWindowId === null) {
     firstWindowId = win.id;
   }
-  // The launch window carries ?launch=1 so the page can start the intro
-  // in its very first paint, before any app script runs.
+  // The launch window opens behind the full-screen intro (intro.html):
+  // it shows once the page has painted AND the intro hands over.
   const isLaunchWindow = firstWindowId === win.id;
 
   // Show on first paint; a fallback covers a page that never signals.
   let shown = false;
+  let painted = false;
+  let introDone = !isLaunchWindow;
   const reveal = () => {
-    if (shown || win.isDestroyed()) return;
+    if (shown || win.isDestroyed() || !painted || !introDone) return;
     shown = true;
     win.show();
   };
-  win.once('ready-to-show', reveal);
-  setTimeout(reveal, 4000);
+  win.once('ready-to-show', () => { painted = true; reveal(); });
+  setTimeout(() => { painted = true; introDone = true; reveal(); }, 12000);
+  if (isLaunchWindow) showLaunchIntro(() => { introDone = true; reveal(); });
 
   if (!app.isPackaged) {
-    void win.loadURL(isLaunchWindow ? `${DEV_SERVER_URL}?launch=1` : DEV_SERVER_URL);
+    void win.loadURL(DEV_SERVER_URL);
     win.webContents.openDevTools({ mode: 'detach' });
   } else {
     // electron-builder packages the renderer's vite-build output
@@ -586,10 +629,7 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
     // to that Resources dir on every platform (Contents/Resources on
     // macOS, resources/ on Windows / Linux). Same code path for all
     // packaged builds.
-    void win.loadFile(
-      path.join(process.resourcesPath, 'renderer', 'index.html'),
-      isLaunchWindow ? { query: { launch: '1' } } : undefined,
-    );
+    void win.loadFile(path.join(process.resourcesPath, 'renderer', 'index.html'));
   }
 
   // Track the focused window so menu commands fire at the right
@@ -3229,6 +3269,9 @@ function buildMenu(): Menu {
             label: app.name,
             submenu: [
               { role: 'about' as const },
+              ...(LITE_BUILD
+                ? []
+                : [{ label: 'Check for Updates…', click: runManualUpdateCheck }]),
               { type: 'separator' as const },
               settingsItem,
               { type: 'separator' as const },

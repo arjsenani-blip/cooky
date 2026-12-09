@@ -414,7 +414,9 @@ class DocxExporter {
 
   private emitParagraph(node: PMNode): void {
     const { name } = node.type;
-    const pStyle = NODE_TO_PSTYLE[name] ?? null;
+    const pStyle = name === 'doc_tab'
+      ? `MarginTab${node.attrs['level'] as number}`
+      : NODE_TO_PSTYLE[name] ?? null;
     const isHeading = HEADING_LIKE.has(name);
     const id = isHeading ? ((node.attrs['id'] as string | null) ?? null) : null;
     const alignment = (node.attrs['alignment'] as string | null) ?? null;

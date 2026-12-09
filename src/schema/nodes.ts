@@ -164,7 +164,35 @@ const BLOCK_CONTENT =
 
 export const nodes: { [name: string]: NodeSpec } = {
   /** Top-level container. Sequence of block-level content. */
-  doc: { content: BLOCK_CONTENT },
+  doc: { content: BLOCK_CONTENT.replace('(', '(doc_tab | ') },
+
+  /** Google Docs-style document tab: a flat title paragraph that starts a
+   *  tab; the tab runs until the next `doc_tab`. `level` 1–3 nests subtabs
+   *  (same flat-paragraph design as pocket/hat/block). Doc level only. */
+  doc_tab: {
+    content: 'text*',
+    marks: '',
+    attrs: {
+      id: { default: null as string | null },
+      level: {
+        default: 1 as number,
+        validate: (v: unknown) => v === 1 || v === 2 || v === 3,
+      },
+    },
+    defining: true,
+    parseDOM: [{
+      tag: 'div.pmd-doc-tab',
+      getAttrs: (dom: HTMLElement) => ({
+        id: dom.getAttribute('data-id') || null,
+        level: Math.min(3, Math.max(1, Number(dom.getAttribute('data-level')) || 1)),
+      }),
+    }],
+    toDOM: (node) => ['div', {
+      class: 'pmd-doc-tab',
+      'data-id': String(node.attrs['id'] ?? ''),
+      'data-level': String(node.attrs['level']),
+    }, 0],
+  },
 
   /** A run of inline content. Plain text + marks. */
   text: { group: 'inline' },

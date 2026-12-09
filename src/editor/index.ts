@@ -236,6 +236,7 @@ import { repairHighlightPlugin } from './repair-highlight-plugin.js';
 import { aiWorkingPlugin } from './ai/ai-working-plugin.js';
 import { editCoordinatorPlugin, coordinatorBlocks, flashLockedLeases } from './ai/edit-coordinator.js';
 import { cardCutterPreviewPlugin, cardCutterFlagPlugin } from './card-cutter-preview-plugin.js';
+import { docTabsPlugin } from './doc-tabs.js';
 import { italicCaretPlugin } from './italic-caret-plugin.js';
 import { absorbPlugin } from './absorb-plugin.js';
 import { containerIntegrityPlugin } from './container-integrity-plugin.js';
@@ -5860,6 +5861,9 @@ export function buildEditorPlugins(targetUid?: string | null): Plugin[] {
     // mobile shell; a no-op everywhere else (the active flag is set
     // once at boot, before any view mounts).
     mobilePlugin,
+    // Document tabs: hides every tab but the caret's; its Cmd+A (select
+    // only this tab) must beat the base select-all.
+    docTabsPlugin(),
     // Word-style Repeat's recorder — ahead of every keymap and the paste
     // plugin so its hooks see typing, Backspace/Delete and paste first
     // (they record and return false). Inert unless `repeatWithModY`.
