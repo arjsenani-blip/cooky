@@ -8508,8 +8508,10 @@ async function chooseAndWrite(
 ): Promise<{ choice: SaveAsResult; result: { name: string; handle: unknown } } | null> {
   const electron = getElectronHost();
   const near = nearPath ? nearPath.replace(/[\\/][^\\/]*$/, '') : '';
+  // A folder remembered from the old Documents/Margin default yields to the new one (Downloads).
+  const remembered = settings.get('newDocFolder').replace(/^.*[\\/]Documents[\\/]Margin[\\/]?$/, '');
   let folder: string | null = electron
-    ? near || settings.get('newDocFolder') || (await electron.defaultSaveFolder())
+    ? near || remembered || (await electron.defaultSaveFolder())
     : null;
   let opts: OpenSaveAsOptions = { ...dialog, folder };
   if (electron && folder) {

@@ -979,7 +979,7 @@ export class ElectronHost implements Host {
     return api().saveSendDoc(opts, bytes);
   }
 
-  /** First save of a new doc into ~/Documents/Margin with a unique name.
+  /** First save of a new doc into Downloads with a unique name.
    *  `null` on an older preload without the handler (caller falls back
    *  to Save As). */
   async saveNewDoc(
@@ -995,7 +995,7 @@ export class ElectronHost implements Host {
     return (await api().claimNewFile?.()) ?? false;
   }
 
-  /** Documents/Margin (the default folder for new docs); null on an older preload. */
+  /** Downloads (the default folder for new docs); null on an older preload. */
   async defaultSaveFolder(): Promise<string | null> {
     return (await api().defaultSaveFolder?.()) ?? null;
   }

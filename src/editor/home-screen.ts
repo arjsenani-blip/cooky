@@ -168,11 +168,12 @@ class HomeScreen {
     header.appendChild(this.backBtn);
     const title = document.createElement('h1');
     title.className = 'pmd-home-title';
-    title.textContent = greeting();
+    // Always "Margin": the desktop launch intro's name lands right here.
+    title.textContent = 'Margin';
     header.appendChild(title);
     const tagline = document.createElement('p');
     tagline.className = 'pmd-home-tagline';
-    tagline.textContent = 'Cut cards, write cites, and find evidence. Open a document or pick up where you left off.';
+    tagline.textContent = greeting();
     header.appendChild(tagline);
     // Update button — the status-bar chip is under the overlay, so an
     // update would otherwise need a document open to install. Hidden
@@ -413,7 +414,7 @@ class HomeScreen {
    *  left false and home is the only way forward. */
   show(opts: { canReturnToDoc?: boolean } = {}): void {
     // Refresh the time-of-day greeting each time home opens.
-    const t = this.root?.querySelector('.pmd-home-title');
+    const t = this.root?.querySelector('.pmd-home-tagline');
     if (t) t.textContent = greeting();
     // No-op when never mounted (multi-pane mode doesn't mount the
     // home screen). Lets the goHome ribbon command be a safe

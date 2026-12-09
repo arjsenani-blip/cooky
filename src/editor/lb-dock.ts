@@ -337,8 +337,8 @@ export function setupDock(viewGetter: () => EditorView | null): void {
   const syncBody = () => {
     document.body.classList.toggle('lb-page-view', settings.get('pageView'));
     // Home greets by name ("Good evening, Arjun").
-    const homeTitle = document.querySelector('.pmd-home-title');
-    if (homeTitle) homeTitle.textContent = homeGreeting();
+    const homeGreet = document.querySelector('.pmd-home-tagline');
+    if (homeGreet) homeGreet.textContent = homeGreeting();
   };
   syncBody();
   settings.subscribe(syncBody);

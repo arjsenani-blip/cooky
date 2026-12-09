@@ -471,11 +471,13 @@ const LANDING_PROBE = `(() => {
   const r = t.getBoundingClientRect(), q = g.getBoundingClientRect(), cs = getComputedStyle(t);
   const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
   const rg = document.createRange(); rg.selectNodeContents(t); const x = rg.getBoundingClientRect();
+  rg.selectNodeContents(g); const y = rg.getBoundingClientRect();
   return {
     left: r.left + parseFloat(cs.paddingLeft), top: r.top, height: r.height,
     fontSize: parseFloat(cs.fontSize), color: cs.color,
     textLeft: x.left, textTop: x.top, textWidth: x.width, textHeight: x.height,
-    subLeft: q.left, subTop: q.top, subHeight: q.height, subColor: getComputedStyle(g).color,
+    subLeft: y.width ? y.left : q.left, subTop: y.width ? y.top : q.top, subHeight: q.height, subColor: getComputedStyle(g).color,
+    subFontSize: parseFloat(getComputedStyle(g).fontSize),
     ruleX: Math.max(0, h.clientWidth / 2 - 450) + 1.25 * rem,
   };
 })()`;
@@ -532,7 +534,7 @@ function showLaunchIntro(onReveal: () => void, measure?: () => Promise<LandingTa
         left: ox + n('left') * z, top: oy + n('top') * z, height: n('height') * z,
         fontSize: n('fontSize') * z, color: t.color,
         textLeft: ox + n('textLeft') * z, textTop: oy + n('textTop') * z, textWidth: n('textWidth') * z, textHeight: n('textHeight') * z,
-        subLeft: ox + n('subLeft') * z, subTop: oy + n('subTop') * z, subHeight: n('subHeight') * z, subColor: t.subColor,
+        subLeft: ox + n('subLeft') * z, subTop: oy + n('subTop') * z, subHeight: n('subHeight') * z, subColor: t.subColor, subFontSize: n('subFontSize') * z,
         ruleX: ox + n('ruleX') * z, winTop: oy, winBottom: oy + n('ch'),
       };
       void intro.webContents.executeJavaScript(`window.landOn && window.landOn(${JSON.stringify(land)})`).catch(() => {});
@@ -1724,9 +1726,6 @@ ipcMain.handle(
   },
 );
 
-/** First save of a new doc: write it into ~/Documents/Margin (not
- *  Downloads — a Downloads organizer moves files out from under their
- *  recents path), never overwriting — a taken name gets " (2)", … */
 /** Write into `dir` under `filename`, never overwriting: a taken name
  *  gets " (2)", " (3)", … */
 async function writeUnique(dir: string, filename: string, bytes: unknown): Promise<{ name: string; handle: string }> {
@@ -1747,11 +1746,13 @@ async function writeUnique(dir: string, filename: string, bytes: unknown): Promi
   throw new Error(`${dir} already has 999 copies of this file name.`);
 }
 
-const defaultSaveFolder = (): string => path.join(app.getPath('documents'), 'Margin');
+// Downloads: the user keeps every doc there. A Downloads organizer moving a
+// file into a subfolder is fine: findMovedCopy finds it again from Recent.
+const defaultSaveFolder = (): string => app.getPath('downloads');
 ipcMain.handle('host:default-save-folder', () => defaultSaveFolder());
 
 /** Save a doc into a folder the user chose in Margin's save dialog.
- *  No folder → Documents/Margin with a unique name (never overwrites).
+ *  No folder → Downloads with a unique name (never overwrites).
  *  With a folder, an existing file of that name returns 'exists' unless
  *  `overwrite` (the user confirmed Replace). */
 ipcMain.handle(

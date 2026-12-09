@@ -251,7 +251,7 @@
       <div class="mark"></div>
     </div>
     <div class="word"><span style="--i:0">M</span><span style="--i:1">a</span><span style="--i:2">r</span><span style="--i:3">g</span><span style="--i:4">i</span><span style="--i:5">n</span></div>
-    <div class="sub">Cut cards · Write cites · Find evidence</div>
+    <div class="sub"></div>
     <div class="by">by arjun</div>
   </div>
   <div class="loader" role="progressbar" aria-label="Loading Margin">
@@ -263,6 +263,11 @@
   (function () {
     var s = {};
     try { s = JSON.parse(localStorage.getItem('pmd-settings') || '{}') || {}; } catch (e) {}
+    // The greeting under the name, as the home screen words it (welcome.ts greeting()).
+    var who = typeof s.userName === 'string' ? s.userName.trim() : '', hr = new Date().getHours();
+    var subEl = document.querySelector('.sub');
+    if (who) subEl.textContent = (hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + ', ' + who + '.';
+    else subEl.style.display = 'none';
     // Startup animation off: hand straight over to the app.
     if (s.startupAnimation === false) { document.title = 'reveal'; window.close(); return; }
     var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -299,10 +304,13 @@
       // One text run instead of letter boxes, so it kerns exactly like the home title.
       word.textContent = word.textContent;
       var rg = document.createRange(); rg.selectNodeContents(word);
-      var w0 = rg.getBoundingClientRect(), q0 = sub.getBoundingClientRect();
+      var sr = document.createRange(); sr.selectNodeContents(sub);
+      var w0 = rg.getBoundingClientRect(), q0 = sr.getBoundingClientRect();
       // Set the name at the title's own size now and fly it from where it was (FLIP), so it
       // ends at scale(1) on the title's exact spot: the same raster as the title, nothing to snap.
       if (t.fontSize) word.style.fontSize = t.fontSize + 'px';
+      var flySub = !!(sub.textContent && t.subFontSize);
+      if (flySub) sub.style.fontSize = t.subFontSize + 'px';
       var r = word.getBoundingClientRect(), wr = rg.getBoundingClientRect(), q = sub.getBoundingClientRect();
       // The centered stage can leave the text on a half pixel, which glyphs round off; put it on a whole one.
       word.style.left = (Math.round(wr.left) - wr.left) + 'px'; word.style.top = (Math.round(wr.top) - wr.top) + 'px';
@@ -316,10 +324,20 @@
       word.offsetWidth;
       word.style.transition = 'transform 1s cubic-bezier(0.65, 0, 0.25, 1) 60ms, opacity 0.25s ease';
       word.style.transform = 'translate(' + (Math.round(tx) - wr.left) + 'px,' + (Math.round(ty) - wr.top) + 'px) scale(1)';
-      // The intro's tagline isn't the home one, so it doesn't fly onto it: it drifts after the name and fades.
-      sub.style.transition = 'transform 0.6s cubic-bezier(0.4, 0, 1, 1) 60ms, opacity 0.35s ease 60ms';
-      sub.style.transform = 'translate(' + (q0.left - q.left + (t.subLeft - q0.left) * 0.25) + 'px,' + (q0.top - q.top + (t.subTop - q0.top) * 0.25) + 'px)';
-      sub.style.opacity = '0';
+      // The greeting is the home tagline too, so it flies onto it the same way, a beat behind the name.
+      if (flySub) {
+        sub.style.transition = 'none'; sub.style.transform = 'none';
+        var s1 = sr.getBoundingClientRect(), sb = sub.getBoundingClientRect();
+        sub.style.transformOrigin = (s1.left - sb.left) + 'px ' + (s1.top - sb.top) + 'px';
+        sub.style.transform = 'translate(' + (q0.left - s1.left) + 'px,' + (q0.top - s1.top) + 'px) scale(' + (q0.width / s1.width) + ')';
+        sub.offsetWidth;
+        sub.style.transition = 'transform 1s cubic-bezier(0.65, 0, 0.25, 1) 140ms, color 0.6s ease 0.5s';
+        sub.style.transform = 'translate(' + (Math.round(t.subLeft) - s1.left) + 'px,' + (Math.round(t.subTop) - s1.top) + 'px) scale(1)';
+        sub.style.color = t.subColor;
+      } else {
+        sub.style.transition = 'opacity 0.35s ease 60ms';
+        sub.style.opacity = '0';
+      }
       // The name keeps the intro's light ink until the page opens under it, then takes the title's colour with it.
       var rgb = function (c) { return (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number); };
       var c0 = rgb(getComputedStyle(word).color), c1 = rgb(t.color), css = function (c) { return 'rgb(' + c.join(',') + ')'; };

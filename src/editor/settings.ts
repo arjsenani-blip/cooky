@@ -532,7 +532,7 @@ export interface Settings {
    *  dialog. */
   sendDocFolder: string;
   /** Folder new documents save into (the new-file dialog remembers the
-   *  last one picked). Empty = Documents/Margin. */
+   *  last one picked). Empty = Downloads. */
   newDocFolder: string;
   /** Where Save Read Doc writes — same model as `sendDocDestination`. */
   readDocDestination: 'sameFolder' | 'fixedFolder';
@@ -2831,7 +2831,7 @@ export const SETTING_METADATA: SettingMeta[] = [
     key: 'newDocFolder',
     label: 'Folder for new documents',
     description:
-      'Where the new-file dialog saves a document you create. Leave empty for Documents/Margin. The dialog remembers the last folder you pick there.',
+      'Where the new-file dialog saves a document you create. Leave empty for Downloads. The dialog remembers the last folder you pick there.',
     kind: 'folder',
     category: 'files',
     section: 'New documents',

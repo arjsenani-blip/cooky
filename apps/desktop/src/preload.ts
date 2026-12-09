@@ -329,14 +329,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   /** True only for the first window of this launch (startup splash). */
   claimLaunchSplash: () => ipcRenderer.invoke('host:claim-launch-splash') as Promise<boolean>,
 
-  /** First save of a new doc into ~/Documents/Margin (never overwrites). */
+  /** First save of a new doc into Downloads (never overwrites). */
   saveNewDoc: (filename: string, bytes: Uint8Array, opts?: { folder?: string; overwrite?: boolean }) =>
     ipcRenderer.invoke('host:save-new-doc', filename, bytes, opts) as Promise<
       { name: string; handle: string } | 'exists'
     >,
   /** True once for a window opened by New (asks for the new file's details). */
   claimNewFile: () => ipcRenderer.invoke('host:claim-new-file') as Promise<boolean>,
-  /** Documents/Margin, the default folder for new docs. */
+  /** Downloads, the default folder for new docs. */
   defaultSaveFolder: () => ipcRenderer.invoke('host:default-save-folder') as Promise<string>,
 
   /** True on a Mac whose F-keys act as media keys (fn needed for F4…F12). */

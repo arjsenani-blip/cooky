@@ -100,11 +100,11 @@ export function maybeShowWelcome(): void {
   });
 }
 
-/** "Good evening, Arjun" — or just "Margin" before a name is set. */
+/** "Good evening, Arjun." for the home tagline — empty before a name is set. */
 export function greeting(now: Date = new Date()): string {
   const name = settings.get('userName').trim();
-  if (!name) return 'Margin';
+  if (!name) return '';
   const h = now.getHours();
   const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  return `${part}, ${name}`;
+  return `${part}, ${name}.`;
 }
