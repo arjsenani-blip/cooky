@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/arjsenani-blip/cooky/releases/latest"><img alt="Download Margin" src="https://img.shields.io/github/v/release/arjsenani-blip/cooky?label=Download&style=for-the-badge&color=f59e0b"></a>
+  <a href="https://github.com/arjsenani-blip/margin/releases/latest"><img alt="Download Margin" src="https://img.shields.io/github/v/release/arjsenani-blip/margin?label=Download&style=for-the-badge&color=f59e0b"></a>
   <img alt="macOS" src="https://img.shields.io/badge/macOS-universal-111?style=for-the-badge&logo=apple">
   <img alt="Electron" src="https://img.shields.io/badge/Electron-desktop-2B2E3A?style=for-the-badge&logo=electron&logoColor=9FEAF9">
   <img alt="PolyForm Noncommercial" src="https://img.shields.io/badge/license-PolyForm%20NC-A78BFA?style=for-the-badge">
