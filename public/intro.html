@@ -26,6 +26,8 @@
     --font: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; cursor: default; user-select: none; }
+  /* The app's own Inter (bundled in its JS, which this page doesn't load), so the name lands in the title's exact face. */
+  @font-face { font-family: 'Inter Variable'; font-style: normal; font-weight: 100 900; font-display: block; src: url(fonts/inter-latin-wght-normal.woff2) format('woff2'); }
   body { font-family: var(--font); -webkit-font-smoothing: antialiased; }
 
   /* The dark: the whole screen goes under, then a slow glow breathes in the middle. */
@@ -34,7 +36,10 @@
     background: rgba(10, 10, 26, 0.78); /* see-through, so the desktop still shows faintly */
     opacity: 0;
     animation: in 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    transition: background-color 0.25s ease;
   }
+  /* Lights fully down before the app window appears under the dark, so nothing shows through the swap. */
+  .out .dim { background-color: rgb(10, 10, 26); }
   /* A little film grain over the colour, so the gradients don't look plastic. */
   .dim::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -197,12 +202,28 @@
   .out .loader { animation: sink 0.45s cubic-bezier(0.4, 0, 1, 1) forwards; }
   @keyframes gone { from { opacity: 1; } to { opacity: 0; } }
   @keyframes sink { from { opacity: 1; transform: none; filter: blur(0); } to { opacity: 0; transform: translateY(28px) scale(0.94); filter: blur(6px); } }
-  .out .stage { transition: opacity 0.6s ease 0.08s, transform 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.08s, filter 0.6s ease 0.08s; opacity: 0; transform: scale(1.14); filter: blur(14px); }
-  .out .rule, .out .ruled, .out .glow { transition: opacity 0.45s ease; opacity: 0 !important; }
-  .out .dim {
+  .drift .stage { transition: opacity 0.6s ease 0.08s, transform 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.08s, filter 0.6s ease 0.08s; opacity: 0; transform: scale(1.14); filter: blur(14px); }
+  .drift .rule, .drift .ruled, .drift .glow { transition: opacity 0.45s ease; opacity: 0 !important; }
+  .drift .dim {
     animation: none; opacity: var(--veil, 1);
     transform: scale(1.1); transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
     -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole, -30%), #000 calc(var(--hole, -30%) + 34%));
+  }
+
+  /* Landing (desktop, home screen behind): a match cut onto the app. The
+     name flies to the home title and turns into it, the line under it to the
+     tagline, the coral rule slides to the home page's margin rule and narrows
+     to the window, and the dark parts outward from that rule like a page
+     opening at its margin. */
+  .land .hero, .land .by, .land .glow, .land .ruled { transition: opacity 0.35s ease; opacity: 0 !important; }
+  .land .word span { animation: none; opacity: 1; transform: none; filter: none; transition: opacity 0.3s, transform 0.3s, filter 0.3s; }
+  /* The intro's highlighter lifts off in flight; the home title draws its own once the name has landed. */
+  .land .word::before { animation: none; transform: scaleX(1) skewX(-12deg); opacity: 0; transition: opacity 0.45s ease 0.35s; }
+  .land .sub { animation: none; opacity: 1; transform: none; }
+  .land .rule { animation: none; transform: none; }
+  .land .dim {
+    animation: none; opacity: var(--veil, 1);
+    -webkit-mask-image: linear-gradient(90deg, #000 var(--m1, 50%), transparent var(--m2, 50%), transparent var(--m3, 50%), #000 var(--m4, 50%));
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -257,16 +278,88 @@
       root.style.setProperty('--m', m + '%');
       if (m < 100 && !done) requestAnimationFrame(paper);
     })();
+    // main.ts answers "reveal" with where the home title is (landOn); without
+    // an answer soon, or with reduced motion, the dark just opens (drift).
+    var go = null;
+    window.landOn = function (t) { if (go) go(t); };
     function finish() {
       if (done) return;
       done = true;
-      document.title = 'reveal';
       root.classList.add('out');
+      if (reduced) { document.title = 'reveal'; return drift(); }
+      var settled = false;
+      go = function (t) { if (settled) return; settled = true; t ? land(t) : drift(); };
+      // Wait for the dark to go opaque (.out .dim), then let the app window show beneath it.
+      setTimeout(function () { document.title = 'reveal'; setTimeout(function () { go(null); }, 300); }, 260);
+    }
+    var ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+    function land(t) {
+      var word = document.querySelector('.word'), sub = document.querySelector('.sub'), rule = document.querySelector('.rule');
+      root.classList.add('land');
+      // One text run instead of letter boxes, so it kerns exactly like the home title.
+      word.textContent = word.textContent;
+      var rg = document.createRange(); rg.selectNodeContents(word);
+      var w0 = rg.getBoundingClientRect(), q0 = sub.getBoundingClientRect();
+      // Set the name at the title's own size now and fly it from where it was (FLIP), so it
+      // ends at scale(1) on the title's exact spot: the same raster as the title, nothing to snap.
+      if (t.fontSize) word.style.fontSize = t.fontSize + 'px';
+      var r = word.getBoundingClientRect(), wr = rg.getBoundingClientRect(), q = sub.getBoundingClientRect();
+      // The centered stage can leave the text on a half pixel, which glyphs round off; put it on a whole one.
+      word.style.left = (Math.round(wr.left) - wr.left) + 'px'; word.style.top = (Math.round(wr.top) - wr.top) + 'px';
+      r = word.getBoundingClientRect(); wr = rg.getBoundingClientRect();
+      var ox = wr.left - r.left, oy = wr.top - r.top, s0 = w0.width / wr.width;
+      var tx = t.textWidth ? t.textLeft : t.left, ty = t.textWidth ? t.textTop : t.top;
+      word.style.transformOrigin = ox + 'px ' + oy + 'px';
+      word.style.transition = sub.style.transition = 'none';
+      word.style.transform = 'translate(' + (w0.left - wr.left) + 'px,' + (w0.top - wr.top) + 'px) scale(' + s0 + ')';
+      sub.style.transform = 'translate(' + (q0.left - q.left) + 'px,' + (q0.top - q.top) + 'px)';
+      word.offsetWidth;
+      word.style.transition = 'transform 1s cubic-bezier(0.65, 0, 0.25, 1) 60ms, opacity 0.25s ease';
+      word.style.transform = 'translate(' + (Math.round(tx) - wr.left) + 'px,' + (Math.round(ty) - wr.top) + 'px) scale(1)';
+      // The intro's tagline isn't the home one, so it doesn't fly onto it: it drifts after the name and fades.
+      sub.style.transition = 'transform 0.6s cubic-bezier(0.4, 0, 1, 1) 60ms, opacity 0.35s ease 60ms';
+      sub.style.transform = 'translate(' + (q0.left - q.left + (t.subLeft - q0.left) * 0.25) + 'px,' + (q0.top - q.top + (t.subTop - q0.top) * 0.25) + 'px)';
+      sub.style.opacity = '0';
+      // The name keeps the intro's light ink until the page opens under it, then takes the title's colour with it.
+      var rgb = function (c) { return (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number); };
+      var c0 = rgb(getComputedStyle(word).color), c1 = rgb(t.color), css = function (c) { return 'rgb(' + c.join(',') + ')'; };
+      word.style.webkitBackgroundClip = word.style.backgroundClip = 'text'; word.style.color = 'transparent';
+      rule.style.transition = 'left 0.9s cubic-bezier(0.65, 0, 0.25, 1) 0.1s, top 0.7s ease 0.3s, bottom 0.7s ease 0.3s, box-shadow 0.6s ease 0.3s';
+      rule.style.left = (t.ruleX - 1) + 'px';
+      rule.style.top = t.winTop + 'px';
+      rule.style.bottom = (innerHeight - t.winBottom) + 'px';
+      rule.style.boxShadow = 'none';
+      var start = performance.now(), dur = 1250, lag = 420, W = innerWidth;
+      (function open() {
+        var k = Math.min(1, Math.max(0, (performance.now() - start - lag) / dur));
+        var e = ease(k), w = e * 1.25 * W, soft = Math.min(260, w * 0.5);
+        // Ink the name along the opening's soft edge, so each letter darkens as the page reaches it.
+        var wl = word.getBoundingClientRect().left, edge = t.ruleX + w - wl;
+        word.style.backgroundImage = 'linear-gradient(90deg,' + css(c1) + ' ' + (edge - soft) + 'px,' + css(c0) + ' ' + edge + 'px)';
+        root.style.setProperty('--m1', (t.ruleX - w) + 'px');
+        root.style.setProperty('--m2', (t.ruleX - w + soft) + 'px');
+        root.style.setProperty('--m3', (t.ruleX + w - soft) + 'px');
+        root.style.setProperty('--m4', (t.ruleX + w) + 'px');
+        root.style.setProperty('--veil', String(1 - Math.max(0, (e - 0.6) / 0.4)));
+        // The home page's own margin line shows through the opening; this one gives way to it.
+        // (opacity only: setting transition here would cancel the rule's slide to the margin)
+        rule.style.opacity = String(1 - e);
+        if (audio) audio.volume = 0.85 * (1 - e);
+        if (k < 1) return requestAnimationFrame(open);
+        // main.ts shows the real title under the name and closes this window; close anyway if it doesn't.
+        // Plain colour again for the last frame, so it rasterises exactly like the title.
+        word.style.backgroundImage = 'none'; word.style.color = t.color;
+        document.title = 'landed';
+        setTimeout(function () { window.close(); }, 1000);
+      })();
+    }
+    function drift() {
+      root.classList.add('drift');
       var start = performance.now();
       var dur = reduced ? 250 : 1400, lag = reduced ? 0 : 160;
       (function open() {
         var t = Math.min(1, Math.max(0, (performance.now() - start - lag) / dur));
-        var e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        var e = ease(t);
         root.style.setProperty('--hole', (-30 + e * 140) + '%');
         root.style.setProperty('--veil', String(1 - Math.max(0, (e - 0.55) / 0.45)));
         if (audio) audio.volume = 0.85 * (1 - e);

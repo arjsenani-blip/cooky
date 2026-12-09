@@ -1558,3 +1558,60 @@ body.lb-page-view :is(#editor, .pmd-pane-editor) .ProseMirror {
 :root[data-theme="dark"] .lb-keys button.lb-on {
   box-shadow: 0 -3px 9px -3px rgba(var(--lb-accent-rgb), 0.55), 0 6px 14px -4px rgba(var(--lb-accent-rgb), 0.75), 0 2px 4px -1px rgba(var(--lb-accent-rgb), 0.5);
 }
+
+/* ── Home: the intro's card, opened up ───────────────────────────────
+   The intro cuts a card out of the dark: ruled lines, a coral margin
+   rule, a violet highlight on the name. The home page is that same
+   sheet (light paper or the intro's navy) with the rule down the left
+   of the content, so the intro lands on something it already drew.
+   Home only; the editor keeps its own colours. */
+.pmd-home-screen {
+  --mg-ruled: rgba(91, 123, 255, 0.11);
+  --mg-rule: rgba(255, 106, 92, 0.7);
+  --mg-hl: rgba(163, 92, 255, 0.28);
+  --mg-x: calc(max(0px, 50% - 450px) + 1.25rem);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.09'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, transparent calc(var(--mg-x) - 1px), var(--mg-rule) calc(var(--mg-x) - 1px) calc(var(--mg-x) + 1px), transparent calc(var(--mg-x) + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0 31px, var(--mg-ruled) 31px 32px),
+    var(--lb-card);
+  background-attachment: fixed, local, local, fixed;
+}
+:root[data-theme="dark"] .pmd-home-screen {
+  --mg-ruled: rgba(120, 160, 255, 0.07);
+  --mg-rule: rgba(255, 106, 92, 0.6);
+  --mg-hl: rgba(163, 92, 255, 0.42);
+  --lb-card: #0e0e1a;
+}
+.pmd-home-screen .pmd-home-inner { padding-left: 3rem; }
+/* The name gets the highlighter swipe it gets at the end of the intro. */
+.pmd-home-screen .pmd-home-title {
+  width: fit-content;
+  padding: 0 0.12em;
+  margin-left: -0.12em;
+  background: linear-gradient(transparent 56%, var(--mg-hl) 56% 92%, transparent 92%);
+}
+/* Tiles: a sheet laid on the ruled page, square-shouldered and quiet. */
+.pmd-home-screen .lb-tile { background: var(--lb-card); border-radius: 6px; }
+:root[data-theme="dark"] .pmd-home-screen .lb-tile { background: #161627; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07); }
+:root[data-theme="dark"] .pmd-home-screen .lb-tile:hover { background: #1c1c31; }
+.pmd-home-screen .pmd-home-section-title { border-bottom-color: var(--mg-ruled); }
+/* Landing after the desktop intro (main.ts adds .mg-landing): the intro's
+   name and tagline are flying onto these spots, so they wait and take over as
+   the intro's copies fade; the rest of the page settles in behind the wipe. */
+/* The title stays hidden under the intro's flying copy until main.ts swaps
+   them in one frame (.mg-landed), so the two never overlap; then its
+   highlighter draws across. */
+.pmd-home-screen .pmd-home-title { background-repeat: no-repeat; background-size: 100% 100%; }
+.mg-landing:not(.mg-landed) .pmd-home-screen .pmd-home-title { opacity: 0; }
+.mg-landed .pmd-home-screen .pmd-home-title { animation: mg-swipe 0.5s cubic-bezier(0.5, 0, 0.2, 1) 0.15s backwards; }
+.mg-landing .pmd-home-screen .pmd-home-tagline { animation: mg-take 0.3s ease 0.95s backwards; }
+.mg-landing .pmd-home-screen .pmd-home-inner > :not(.pmd-home-header) { animation: mg-settle 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.mg-landing .pmd-home-screen .pmd-home-inner > :nth-child(2) { animation-delay: 0.7s; }
+.mg-landing .pmd-home-screen .pmd-home-inner > :nth-child(3) { animation-delay: 0.8s; }
+.mg-landing .pmd-home-screen .pmd-home-inner > :nth-child(4) { animation-delay: 0.9s; }
+.mg-landing .pmd-home-screen .pmd-home-inner > :nth-child(n+5) { animation-delay: 1s; }
+@keyframes mg-take { from { opacity: 0; } }
+@keyframes mg-swipe { from { background-size: 0% 100%; } }
+@keyframes mg-settle { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .mg-landing .pmd-home-screen * { animation: none !important; } }

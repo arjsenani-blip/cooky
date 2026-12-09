@@ -455,12 +455,39 @@ const skipCloseConfirm = new Set<number>();
  *  the app running the way macOS expects. */
 let quitInitiated = false;
 
+/** Where the intro's name should land: the home screen's title, tagline and
+ *  margin rule, in the launch window's page coordinates. Null when the window
+ *  isn't on the home screen (a file opened at launch), so the intro falls back
+ *  to its plain fade. Also starts the home screen's landing animation. */
+const LANDING_PROBE = `(() => {
+  const h = document.querySelector('.pmd-home-screen:not([hidden])');
+  const t = h && h.querySelector('.pmd-home-title');
+  const g = h && h.querySelector('.pmd-home-tagline');
+  // First run's welcome scrim dims the title; landing bright on top of it would jump.
+  if (!t || !g || document.querySelector('.lb-welcome')) return null;
+  const root = document.documentElement;
+  root.classList.add('mg-landing');
+  setTimeout(() => root.classList.remove('mg-landing', 'mg-landed'), 5000);
+  const r = t.getBoundingClientRect(), q = g.getBoundingClientRect(), cs = getComputedStyle(t);
+  const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+  const rg = document.createRange(); rg.selectNodeContents(t); const x = rg.getBoundingClientRect();
+  return {
+    left: r.left + parseFloat(cs.paddingLeft), top: r.top, height: r.height,
+    fontSize: parseFloat(cs.fontSize), color: cs.color,
+    textLeft: x.left, textTop: x.top, textWidth: x.width, textHeight: x.height,
+    subLeft: q.left, subTop: q.top, subHeight: q.height, subColor: getComputedStyle(g).color,
+    ruleX: Math.max(0, h.clientWidth / 2 - 450) + 1.25 * rem,
+  };
+})()`;
+
+type LandingTarget = Record<string, number | string>;
+
 /** Arc-style first-launch intro: a transparent, frameless window over the
  *  whole display (menu bar and Dock too) that dims the screen and plays
  *  intro.html. The page says "reveal" through its title, which is when the
  *  app window may show beneath it; it closes itself once the dark has lifted.
  *  A page that never answers is closed after 9 s. */
-function showLaunchIntro(onReveal: () => void): void {
+function showLaunchIntro(onReveal: () => void, measure?: () => Promise<LandingTarget | null>, landed?: () => Promise<unknown>): void {
   let revealed = false;
   const handOver = () => {
     if (revealed) return;
@@ -487,7 +514,29 @@ function showLaunchIntro(onReveal: () => void): void {
   intro.once('ready-to-show', () => intro.show());
   intro.on('page-title-updated', (e, title) => {
     e.preventDefault();
-    if (title === 'reveal') handOver();
+    // The name has landed on the home title: show the real title, then close
+    // over it on the next frames, so there's never a moment with two copies.
+    if (title === 'landed') {
+      void (landed?.() ?? Promise.resolve()).catch(() => {}).finally(() => { if (!intro.isDestroyed()) intro.close(); });
+      return;
+    }
+    if (title !== 'reveal') return;
+    handOver();
+    // Tell the intro where the home screen's title sits, in its own
+    // coordinates (the intro window covers the display at `bounds`).
+    void measure?.().then((t) => {
+      if (!t || intro.isDestroyed()) return;
+      const n = (k: string) => Number(t[k]);
+      const z = n('z'), ox = n('x') - bounds.x, oy = n('y') - bounds.y;
+      const land = {
+        left: ox + n('left') * z, top: oy + n('top') * z, height: n('height') * z,
+        fontSize: n('fontSize') * z, color: t.color,
+        textLeft: ox + n('textLeft') * z, textTop: oy + n('textTop') * z, textWidth: n('textWidth') * z, textHeight: n('textHeight') * z,
+        subLeft: ox + n('subLeft') * z, subTop: oy + n('subTop') * z, subHeight: n('subHeight') * z, subColor: t.subColor,
+        ruleX: ox + n('ruleX') * z, winTop: oy, winBottom: oy + n('ch'),
+      };
+      void intro.webContents.executeJavaScript(`window.landOn && window.landOn(${JSON.stringify(land)})`).catch(() => {});
+    }).catch(() => {});
   });
   intro.on('closed', handOver);
   intro.webContents.on('did-fail-load', () => { if (!intro.isDestroyed()) intro.close(); });
@@ -617,7 +666,16 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
   };
   win.once('ready-to-show', () => { painted = true; reveal(); });
   setTimeout(() => { painted = true; introDone = true; reveal(); }, 12000);
-  if (isLaunchWindow) showLaunchIntro(() => { introDone = true; reveal(); });
+  const measureLanding = async (): Promise<LandingTarget | null> => {
+    if (win.isDestroyed() || !painted) return null;
+    const t = (await win.webContents.executeJavaScript(LANDING_PROBE).catch(() => null)) as LandingTarget | null;
+    if (!t || win.isDestroyed()) return null;
+    const cb = win.getContentBounds();
+    return { ...t, z: win.webContents.getZoomFactor(), x: cb.x, y: cb.y, ch: cb.height };
+  };
+  const showHomeTitle = () => win.isDestroyed() ? Promise.resolve() : win.webContents.executeJavaScript(
+    "new Promise(r => { document.documentElement.classList.add('mg-landed'); requestAnimationFrame(() => requestAnimationFrame(r)); })");
+  if (isLaunchWindow) showLaunchIntro(() => { introDone = true; reveal(); }, measureLanding, showHomeTitle);
 
   if (!app.isPackaged) {
     void win.loadURL(DEV_SERVER_URL);
